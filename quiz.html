@@ -1,0 +1,58 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quiz · NumSphere</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;max-width:940px;padding:14px;color:#112e56;background:linear-gradient(145deg,#d7efff,#f6fcff);min-height:100vh;font:16px/1.5 system-ui,sans-serif}header{display:flex;justify-content:space-between;align-items:center;background:linear-gradient(120deg,#082554,#125b94);border-radius:20px;padding:16px;color:white}header a{color:white;text-decoration:none;font-weight:800}header span{color:#60eee5}header small{text-align:right}section,article{background:white;border-radius:20px;padding:clamp(15px,3vw,27px);box-shadow:0 6px 20px #19457313;margin:14px 0;border-top:4px solid #13c6be;overflow-wrap:anywhere}h1{font-size:clamp(1.32rem,4vw,2rem);margin:16px 0 6px}h2,h3{margin:6px 0;font-size:1.13rem}p{margin:9px 0}small{display:block}button,select,input,.link{font:inherit;padding:10px 13px;border-radius:12px;border:1px solid #afcbe7;background:#f2f8ff;color:#143663;min-height:44px;max-width:100%}button,.link{cursor:pointer;font-weight:680;text-decoration:none}button:hover,.link:hover{border-color:#108a94}button.active,.primary{background:#104780;color:white}button:disabled{opacity:.55;cursor:default}input:not([type=checkbox]),select{display:block;width:100%;margin:5px 0 12px}input[type=checkbox]{min-height:auto}label{font-weight:600}.row{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:10px 0}.spread{justify-content:space-between}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.grid button{text-align:left}.formula{text-align:center;background:#eff8ff;border-radius:15px;padding:20px 6px;margin:14px 0;font:clamp(1.15rem,4.5vw,1.55rem) Georgia,serif}.frac,.lim{display:inline-grid;vertical-align:middle;text-align:center;gap:4px;margin:0 5px}.frac span:first-child{border-bottom:1.6px solid;padding:0 4px 5px}.lim small{font-size:.65em}.tag{font-weight:750;background:#d9fbf7;color:#075e61;border-radius:10px;padding:6px 10px}#time{font-variant-numeric:tabular-nums}canvas{display:block;touch-action:none;width:100%;height:auto;border:1px solid #94bbdc;background:white;cursor:crosshair;border-radius:10px}summary{cursor:pointer;font-weight:750;padding:12px 0}details{margin:14px 0;border-top:1px solid #cee2f4}footer{text-align:center;font-size:.87rem;padding:20px}.note{background:#fff3d6;color:#784400;padding:10px;border-radius:10px}#error:empty{display:none}#error{position:sticky;bottom:0}#tabs button{flex:1;padding:10px 5px}#results p{padding:10px;background:#eef8ff;border-radius:12px}#results h3{margin-top:20px}.ok{color:#006e62}.wrong{color:#993608}[hidden]{display:none!important}@media(max-width:500px){body{padding:8px}header{font-size:.9rem}.row button{font-size:.9rem;padding:10px}section{padding:13px}.formula{font-size:1.1rem}}
+</style>
+<header><a href="./#sessions">← Num<span>Sphere</span></a><small>Numerical Analysis<br>DBM30243</small></header>
+<main><h1 id="title">Quiz</h1>
+<section id="start" hidden>
+<h2>3 questions · 10 marks · 15 minutes</h2>
+<p>Choose A, B, C or D. Only final answers are marked. Use the whiteboard for working and download your PDF at any time. The timer is a practice guide.</p>
+<label>Submission mode<select id="group"><option value="">Independent practice</option></select></label>
+<small id="availability">Loading registered classes…</small>
+<div id="identity" hidden>
+<label>Full name<input id="student" maxlength="90" autocomplete="name"></label>
+<label>Registration number<input id="reg" maxlength="40"></label>
+<label>Class code<input id="code" type="password" autocomplete="off"></label>
+<p>Your lecturer will receive your name, registration number, choices, score and attached files.</p>
+</div>
+<div class="row"><button id="begin" class="primary">Begin Quiz →</button><button id="resume" hidden>Resume draft</button></div>
+<small>Drafts last for this tab session. Starting again replaces the previous draft.</small>
+</section>
+<section id="quiz" hidden>
+<div class="row spread"><b id="progress"></b><span id="time" class="tag"></span></div>
+<div id="tabs" class="row"></div>
+<div id="question">
+<h2 id="heading"></h2><p id="prompt"></p><div class="formula" id="formula"></div>
+<div class="grid" id="choices"></div>
+<details id="board"><summary>✎ Whiteboard · optional working</summary>
+<div class="row" id="tools"><button class="active" id="pen">Pen</button><button id="erase">Eraser</button><button id="undo">Undo</button><button id="clear">Clear</button></div>
+<canvas id="paper" width="1200" height="960" aria-label="Write your working with a stylus, finger or mouse"></canvas>
+<small>Each question has its own board. Scroll outside the writing area.</small></details>
+<div class="row spread"><button id="prev">← Back</button><button class="primary" id="next">Next →</button></div></div>
+<div id="review" hidden><h2>Review your answers</h2><div id="summary"></div>
+<div id="uploads" hidden><label><input type="checkbox" id="include" checked> Attach my whiteboard PDF</label>
+<p><label>Upload working (optional)<input type="file" accept="application/pdf,image/jpeg,image/png" id="files" multiple></label></p><small>Up to 3 files · PDF, JPG or PNG · 3.5 MB total including the board.</small>
+<p id="destination"></p></div>
+<div class="row"><button id="edit">Edit answers</button><button class="primary" id="submit">Submit answers</button></div></div>
+</section>
+<section id="results" hidden></section>
+<div class="row" id="download" hidden><button id="pdf">↓ Download answers &amp; working (PDF)</button><a class="link" href="./#sessions">Back to sets</a></div>
+<section id="inbox" hidden><h2>Registered lecturer</h2><label>Class<select id="classList"></select></label><label>Private lecturer key<input type="password" id="secret" autocomplete="off"></label>
+<div class="row"><button id="load" class="primary">Open inbox</button><button id="lock">Close inbox</button></div>
+<div id="rows"></div>
+<details id="setup"><summary>Class setup · site owner</summary>
+<p>Generate credentials on this device. Only the NumSphere site owner can activate a class in Netlify.</p>
+<label>Lecturer display name<input id="teacher" maxlength="100"></label>
+<label>Class name<input id="courseGroup" maxlength="80"></label>
+<button id="generate">Generate class details</button>
+<div id="config" hidden><p>Save these details privately. Share only the class code with students.</p>
+<label>Class code<input readonly id="classCode"></label>
+<label>Private lecturer key<input readonly id="lecturerKey"></label>
+<p>In Netlify → Project configuration → Environment variables, set <b>NUMSPHERE_LECTURERS</b> for Functions. For the first class paste the full array. For additional classes append the object inside the existing array, separated by a comma. Keep all previous class IDs. Redeploy the project.</p>
+<textarea id="settings" readonly rows="6" style="width:100%"></textarea>
+<button id="copy">Copy private configuration</button>
+<button id="reset">Clear details</button></div></details></section>
+<p id="error" class="note" role="alert"></p></main>
+<footer>Developed by :<br><strong>Suhana Ramli</strong><br>Jabatan Matematik, Sains &amp; Komputer<br>Politeknik Port Dickson</footer>
+<script src="lib/pdf-lib.min.js"></script><script type="module" src="quiz.mjs"></script></html>

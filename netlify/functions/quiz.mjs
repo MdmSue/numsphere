@@ -1,0 +1,87 @@
+import {getStore} from '@netlify/blobs'
+import {randomUUID,randomBytes,createHmac,timingSafeEqual} from 'node:crypto'
+import {grade} from '../../lib/mark.mjs'
+import {papers} from '../../lib/papers.mjs'
+
+const json=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}})
+const fail=(msg,status=400)=>json({error:msg},status)
+const valid=(s,max)=>typeof s==='string'&&s.trim()&&s.length<=max
+function same(a,b){
+ if(!valid(a,200)||!valid(b,200))return false
+ const x=Buffer.from(a),y=Buffer.from(b)
+ return x.length===y.length&&timingSafeEqual(x,y)
+}
+function directory(){
+ const entries=JSON.parse(process.env.NUMSPHERE_LECTURERS||'[]')
+ if(!Array.isArray(entries)||entries.some(r=>!valid(r.name,100)||!valid(r.group,80)||!valid(r.id,40)||!/^[a-z0-9_-]+$/i.test(r.id)||!valid(r.code,200)||r.code.length<8||!valid(r.secret,200)||r.secret.length<24||r.code===r.secret)||new Set(entries.map(r=>r.id)).size!==entries.length)throw Error('Invalid directory')
+ return entries
+}
+function checkFiles(files){
+ if(!Array.isArray(files)||files.length>4)return false
+ let total=0
+ return files.every(f=>{
+  if(!f||typeof f.data!=='string'||!f.data.length||f.data.length>4800000)return false
+  const bytes=Buffer.from(f.data,'base64')
+  total+=bytes.length
+  const header={pdf:'255044462d',png:'89504e470d0a1a0a',jpg:'ffd8ff'}[f.ext]
+  return typeof header==='string'&&bytes.toString('hex',0,8).startsWith(header)&&total<=3500000
+ })
+}
+export async function handle(req,store){
+ const roster=directory()
+ if(req.method==='GET')return json(roster.map(({id,name,group})=>({id,name,group})))
+ if(req.method!=='POST'||!req.headers.get('content-type')?.startsWith('application/json'))return fail('Invalid request',400)
+ const body=await req.json()
+ const r=roster.find(x=>x.id===body.classId)
+ const db=store()
+ if(body.action==='list'||body.action==='read'){
+  if(!r||!same(body.secret,r.secret))return fail('Check your lecturer key.',403)
+  const prefix='inbox/'+r.id+'/'
+  if(body.action==='read'){
+   if(!/^[a-f0-9-]{36}$/.test(body.receipt))return fail('Invalid receipt')
+   const entry=await db.get(prefix+body.receipt,{type:'json'})
+   return entry?json(entry):fail('Not found',404)
+  }
+  const {blobs}=await db.list({prefix})
+  const rows=[]
+  for(let i=0;i<blobs.length;i+=10){
+   const batch=await Promise.all(blobs.slice(i,i+10).map(({key})=>db.getMetadata(key)))
+   rows.push(...batch.filter(Boolean).map(item=>item.metadata))
+  }
+  return json(rows.sort((a,b)=>b.time-a.time))
+ }
+ if(body.action!=='submit'||!Object.hasOwn(papers,body.id)||!checkFiles(body.files))return fail('Check the set and attachments (3.5 MB total).')
+ const result=grade(body.id,body.answers)
+ const registered=body.classId!==''
+ if(registered){
+  if(!r||!same(body.code,r.code))return fail('Check your class and class code.',403)
+  if(!valid(body.name,90)||!valid(body.reg,40)||!/^[a-zA-Z0-9 -]+$/.test(body.reg))return fail('Check your name and registration number.')
+ }else if(body.files.length||!valid(body.guest,64))return fail('Uploads require a registered class.',403)
+ let salt=await db.get('activity-key')
+ if(!salt){
+  await db.set('activity-key',randomBytes(32).toString('hex'),{onlyIfNew:true})
+  salt=await db.get('activity-key')
+ }
+ if(!salt)throw Error('Store unavailable')
+ const token=value=>createHmac('sha256',salt).update(value).digest('hex')
+ const student=token(registered?'student:'+body.reg.toUpperCase().replaceAll(' ',''):'guest:'+body.guest)
+ let receipt
+ if(registered){
+  if(!/^[a-f0-9-]{36}$/.test(body.attempt))return fail('Invalid attempt')
+  receipt=token(student+body.id+body.attempt).slice(0,36)
+  const row={receipt,time:Date.now(),score:result.score,id:body.id,files:body.files.length}
+  const key='inbox/'+r.id+'/'+receipt
+  const entry={...row,name:body.name,reg:body.reg,answers:body.answers,files:body.files}
+  const saved=await db.setJSON(key,entry,{metadata:row,onlyIfNew:true})
+  if(!saved.modified){
+   const previous=await db.get(key,{type:'json'})
+   if(!previous||JSON.stringify(previous.answers)!==JSON.stringify(body.answers))return fail('Already submitted. Check with your lecturer.',409)
+  }
+ }
+ await db.set('accepted/quiz/'+student,'1')
+ return json({...result,receipt})
+}
+export default async req=>{
+ try{return await handle(req,()=>getStore({name:'numsphere-dbm30243-activity',consistency:'strong'}))}
+ catch{return fail('Submission service unavailable. Keep your draft and retry.',503)}
+}
