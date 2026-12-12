@@ -1,34 +1,25 @@
-# NumSphere staff access
+# NumSphere · Pendaftaran pensyarah melalui Google Sheets
 
-1. Enable Netlify Identity for the NumSphere production project. Choose **Invite only** under Registration preferences. Keep email/password enabled. Use the production site URL for invitation and recovery emails. Retain the default links with invite_token and recovery_token fragments.
-2. Invite the site administrator using the Netlify Identity user list. Accept the invitation and set a private password. Assign that confirmed account the exact role **admin** in Netlify. Only the site owner should grant this role. Never put a password or email token in the repository.
-3. Open **Admin / Lecturer** and sign in. Register each lecturer by email, display name and class. For a new account give the lecturer a unique temporary password of 12–128 characters privately. They must change it before accessing their classes. For an additional class leave the password field blank. The field never replaces an existing password. Existing accounts can use **Forgot password?**. Students select the lecturer by name and the class if needed. This routes submissions without verifying enrolment.
-4. For older NUMSPHERE_LECTURERS records, choose the existing class instead of creating a duplicate. Verify the lecturer before assigning it. This preserves its ID and grants access to historical work. The former lecturer key grants no access.
-5. Remove access per class to stop submissions and retain historical work. For institution-wide removal, revoke every class and remove the identity from Netlify. Sessions expire after one hour. Use **Sign out** on shared devices.
+Gunakan Google Sheets dalam pelayar komputer. Pada tablet, cuba Desktop site. Aplikasi mudah alih Google Sheets mungkin tidak memaparkan menu tersuai.
 
-Netlify Identity manages credentials. Class assignments and submission records remain in private Netlify Blobs. No Google Cloud setup is required. Test invitation, account recovery, student upload and staff download with a non-sensitive record before use with students.
+## Tetapan sekali sahaja oleh admin
 
-## Eksport tanpa Google Cloud
+1. Cipta **Google Sheet kosong dan peribadi** bernama NumSphere Admin. Jangan gunakan fail MathSphere atau helaian keputusan. Jangan kongsi fail admin atau projek skrip dengan orang lain.
+2. Buka [skrip NumSphere](https://raw.githubusercontent.com/MdmSue/numsphere/main/NumSphereAdmin.gs.txt). Salin semua teks. Dalam helaian baharu pilih Extensions → Apps Script. Gantikan kandungan Code.gs, simpan dan muat semula helaian. Tiada Deploy dalam Apps Script.
+3. Pilih NumSphere → 1. Kunci Netlify. Semak dan benarkan akses yang diperlukan. Salin kunci yang dipaparkan. Jangan hantar kepada orang lain atau simpan dalam sel.
+4. Dalam Netlify → projek numsphere → Environment variables → Add a variable, pilih Add a single variable. Isikan nama `NUMSPHERE_REGISTRY_KEY` dan tampal kunci sebagai nilai rahsia bagi Functions dalam Production. Simpan. Di Deploys pilih Trigger deploy → Deploy site. Tunggu Published.
+5. Sediakan senarai semua kelas dahulu. **Simpanan pertama yang berjaya menggantikan senarai pilihan lama untuk pelajar.** Rekod lama tidak dipadam atau diimport. Lakukan peralihan di luar waktu kuiz. Simpan pautan lama yang diperlukan sebelum peralihan.
 
-1. Buka Admin / Lecturer dan pilih kelas di bahagian Submissions. Tekan Open inbox.
-2. Pilih Download results (CSV) untuk rekod markah. Buka dengan Excel atau import ke aplikasi hamparan yang dibenarkan oleh institusi. Jika nombor pendaftaran bermula dengan sifar, tetapkan lajur Registration sebagai teks semasa import.
-3. Buka Download working (ZIP) untuk muat turun sehingga 10 penghantaran setiap bahagian. Nama folder mengandungi set, nombor pendaftaran dan resit. Fail kekal di Netlify Blobs selepas dimuat turun. Gunakan peranti dan storan yang diluluskan serta elakkan perkongsian awam.
-4. Save link menyimpan pintasan sahaja. Jika sambungan automatik aktif dan lampiran telah dipindahkan, ZIP menyediakan pautan Drive untuk fail tersebut.
+## Pendaftaran
 
-## Sambungan pilihan melalui Google Apps Script
+1. Setiap pensyarah mencipta folder My Drive dan Google Sheet keputusan khusus untuk NumSphere. Gunakan akaun yang dibenarkan institusi. Kekalkan Restricted dan kongsi kedua-duanya dengan e-mel admin sebagai Editor sahaja. Untuk kelas sendiri admin boleh menjadi pemilik tunggal. Tiada skrip atau akaun NumSphere diperlukan bagi pensyarah.
+2. Dalam helaian admin pilih **NumSphere → 2. Pensyarah dan kelas**. Isi nama, e-mel pemilik, kelas, pautan folder Drive dan pautan Sheet keputusan. Tandakan Aktif dan pilih Simpan dan selaraskan. Untuk kelas tambahan, pilih Rekod baharu dan gunakan e-mel serta nama sama.
+3. Uji dengan rekod tanpa data pelajar sebenar. Buka aplikasi dan pilih nama pensyarah serta kelas. Hantar kuiz dengan PDF. Dalam helaian admin pilih NumSphere → Selaraskan sekarang atau tunggu sekitar lima minit. Semak markah dan pautan fail dalam tab NumSphere_Results milik pensyarah. Pastikan pensyarah boleh membuka fail.
+4. Untuk menutup kelas, pilih rekod, kosongkan Aktif dan simpan. Penghantaran terdahulu yang masih menunggu akan terus diproses. Jangan padam atau ubah baris secara manual. Daftar kelas baharu apabila bertukar pensyarah.
+5. Semak Apps Script → Executions jika berlaku ralat. Pastikan kunci sepadan, deployment berjaya dan akses Editor masih sah. Jika skrip gagal, semak semula senarai pelajar selepas penyelarasan berjaya.
 
-### Admin sekali sahaja
+## Storan dan akses
 
-1. Cipta Google Sheet kosong khusus untuk templat. Buka Admin / Lecturer → My results & files → Google Sheets & Drive · Apps Script → Admin · Set up the master template.
-2. Buka template script. Salin semua teks dan gantikan kandungan Code.gs melalui Extensions → Apps Script pada helaian induk. Simpan dan muat semula helaian. Semak menu NumSphere. Jangan aktifkan templat induk atau masukkan rekod pelajar ke dalamnya.
-3. Beri pensyarah berdaftar akses Viewer dengan kebenaran membuat salinan. Kekalkan hak suntingan untuk pemilik sahaja. Tampal pautan induk dalam Blank master link dan tekan Save template. Jika templat dikemas kini, salinan sedia ada tidak berubah secara automatik.
-
-### Pensyarah dan admin yang mengajar
-
-1. Gunakan pelayar komputer. Pada tablet cuba Desktop site. Menu tersuai mungkin tidak muncul dalam aplikasi mudah alih Google Sheets.
-2. Buka bahagian Google Sheets & Drive dalam NumSphere. Pilih Create My Spreadsheet → Make a copy. Simpan dalam My Drive menggunakan akaun institusi yang dibenarkan. Jangan kongsi salinan atau folder jawapan.
-3. Tampal pautan salinan dalam Google Sheet link dan biarkan pilihan membuang salinan Netlify kosong untuk percubaan pertama. Tekan Generate activation code → Copy activation code. Kod peribadi sah sekali selama 15 minit untuk salinan itu sahaja.
-4. Dalam salinan pilih NumSphere → Activate. Semak kebenaran Google untuk Drive, Sheets, permintaan luar dan pencetus masa. Tampal kod apabila diminta. Jika polisi institusi menyekat akses, gunakan eksport manual.
-5. Tekan Check connection. Cuba satu penghantaran tanpa maklumat sebenar. Semak tab NumSphere_Results, markah dan pautan lampiran. Last poll menunjukkan masa skrip menghubungi pelayan sahaja. Untuk semakan segera, pilih NumSphere → Sync now.
-6. Skrip menyemak sehingga 20 penghantaran setiap kira-kira lima minit, tertakluk pada kuota dan masa pelaksanaan. Hanya penghantaran baharu selepas sambungan masuk dalam giliran. Jangan ubah tajuk lajur atau resit. Netlify masih menerima fail dan menyimpan rekod markah.
-7. Untuk berhenti, tekan Disconnect sync dan pilih NumSphere → Remove timer dalam salinan (untuk skrip lama, jalankan stopNumSphere). Fail dan rekod sedia ada kekal. Jika menyambung semula ke helaian yang sama, giliran tertunggak boleh disambung. Untuk memindahkan lampiran baharu selepas percubaan, sambung semula dengan pilihan Remove the Netlify copy ditanda. Selepas skrip mengesahkan fail dan rekod, hanya Drive menyimpan lampiran tersebut. Sediakan sandaran mengikut dasar institusi.
+- Netlify Blobs mengekalkan rekod dan salinan lampiran. Skrip memproses sehingga 20 penghantaran setiap pusingan, tertakluk kepada kuota. Untuk 300 penghantaran serentak, peruntukkan sekurang-kurangnya 15 pusingan.
+- Fail dalam folder My Drive pensyarah biasanya dimiliki oleh akaun admin yang menciptanya melalui skrip. Fail boleh menggunakan kuota admin atau kuota bersama institusi. Pantau storan dan patuhi dasar institusi.
+- Pemilihan kelas tidak mengesahkan identiti pelajar. Hanya nama, kelas dan pengecam pilihan dihantar kepada pelajar. Elakkan perkongsian awam dan gunakan hanya data yang dibenarkan.

@@ -21,7 +21,8 @@ function checkFiles(files){
 }
 export async function handle(req,store){
  const db=store()
- const roster=(await classes(db)).filter(r=>!r.disabled&&r.owner)
+ const directory=await db.get('registry/current',{type:'json'})
+ const roster=(directory??await classes(db)).filter(r=>!r.disabled&&r.owner)
  if(req.method==='GET'){
   const lecturers=new Map()
   return json(roster.map(({id,name,group,owner})=>{
@@ -33,7 +34,7 @@ export async function handle(req,store){
  const body=await req.json()
  const r=roster.find(x=>x.id===body.classId)
  if(body.action==='list'||body.action==='read'||body.action==='results'){
-  if(!r||!await allowed(req,db,r))return fail('Please sign in with an authorised account.',403)
+  if(directory||!r||!await allowed(req,db,r))return fail('Please sign in with an authorised account.',403)
   const prefix='inbox/'+r.id+'/'
   if(body.action==='results'){
    if(!Array.isArray(body.ids)||body.ids.length>10||body.ids.some(id=>typeof id!=='string'||!/^[a-f0-9]{36}$/.test(id)))return fail('Invalid selection')
@@ -81,7 +82,7 @@ export async function handle(req,store){
   const row={receipt,time:Date.now(),score:result.score,id:body.id,files:body.files.length}
   const key='inbox/'+r.id+'/'+receipt
   const entry={...row,name:body.name,reg:body.reg,answers:body.answers,files:body.files}
-  const storage=await db.get('google/'+r.owner,{type:'json'})
+  const storage=!directory&&await db.get('google/'+r.owner,{type:'json'})
   if(storage&&!await db.get(key,{type:'json'})){
    try{
     entry.driveFiles=await exportWork(db,storage,r,entry)
@@ -90,8 +91,12 @@ export async function handle(req,store){
     return fail('Google storage could not confirm submission. Keep your PDF, contact your lecturer and retry.',503)
    }
   }
-  const sync=await db.get('sync/'+r.owner,{type:'json'})
+  const sync=!directory&&await db.get('sync/'+r.owner,{type:'json'})
   if(sync&&!storage){entry.syncOwner=r.owner;entry.syncSheet=sync.sheet;entry.move=sync.move}
+  if(directory){
+   entry.registry=r.route
+   entry.group=r.group
+  }
   const saved=await db.setJSON(key,entry,{metadata:row,onlyIfNew:true})
   let queued=entry
   if(!saved.modified){
@@ -99,6 +104,7 @@ export async function handle(req,store){
    queued=previous
    if(!previous||JSON.stringify(previous.answers)!==JSON.stringify(body.answers))return fail('Already submitted. Check with your lecturer.',409)
   }
+  if(directory&&queued.registry===r.route&&!queued.synced)await db.set('registryQueue/'+r.id+'/'+receipt,'1')
   if(queued.syncOwner===r.owner&&!queued.synced)await db.set('pending/'+r.owner+'/'+r.id+'/'+receipt,'1')
  }
  await db.set('accepted/quiz/'+student,'1')

@@ -1,0 +1,207 @@
+// Bind only to a NEW private NumSphere admin spreadsheet.
+const props=()=>PropertiesService.getScriptProperties()
+const headers=['id','lecturerId','name','email','className','answerFolderId','resultSheetId','active','updatedAt','route']
+function onOpen(){
+ SpreadsheetApp.getUi().createMenu('NumSphere')
+  .addItem('1. Kunci Netlify','setupKey')
+  .addItem('2. Pensyarah dan kelas','openRegistry')
+  .addItem('Selaraskan sekarang','runRegistry').addToUi()
+}
+function admin_(){
+ const book=SpreadsheetApp.getActiveSpreadsheet()||SpreadsheetApp.openById(props().getProperty('book'))
+ const file=DriveApp.getFileById(book.getId()),me=Session.getEffectiveUser().getEmail()
+ if(!me||file.getOwner()?.getEmail()!==me||file.getSharingAccess()!==DriveApp.Access.PRIVATE||file.getEditors().some(u=>u.getEmail()!==me)||file.getViewers().length)
+  throw Error('Gunakan helaian admin milik sendiri tanpa perkongsian.')
+ return book
+}
+function setupKey(){
+ const book=admin_()
+ if(!props().getProperty('secret'))props().setProperties({book:book.getId(),secret:Utilities.getUuid()+Utilities.getUuid()})
+ SpreadsheetApp.getUi().alert('Salin nilai ini ke Netlify → Environment variables → NUMSPHERE_REGISTRY_KEY. Simpan sebagai rahsia dan deploy semula.\n\n'+props().getProperty('secret'))
+}
+function call_(action,extra){
+ const key=props().getProperty('secret')
+ if(!key)throw Error('Tetapkan kunci Netlify dahulu.')
+ const r=UrlFetchApp.fetch('https://numsphere.netlify.app/.netlify/functions/registry',{
+  method:'post',contentType:'application/json',headers:{Authorization:'Bearer '+key},
+  payload:JSON.stringify(Object.assign({action},extra)),followRedirects:false,muteHttpExceptions:true})
+ if(r.getResponseCode()!==200)throw Error('Netlify '+r.getResponseCode()+'. Semak kunci, deployment dan destinasi asal.')
+ return JSON.parse(r.getContentText())
+}
+function table_(){
+ const book=admin_()
+ let t=book.getSheetByName('Classes')
+ if(!t){
+  if(props().getProperty('table'))throw Error('Pulihkan tab Classes asal.')
+  t=book.insertSheet('Classes')
+  t.appendRow(headers);t.setFrozenRows(1)
+  t.getRange('A1:J1').setBackground('#123860').setFontColor('white').setFontWeight('bold')
+  props().setProperty('table',String(t.getSheetId()))
+ }
+ if(String(t.getSheetId())!==props().getProperty('table')||t.getRange('A1:J1').getValues()[0].join('|')!==headers.join('|'))throw Error('Semak tab Classes asal.')
+ return t
+}
+function rows_(t){
+ return t.getDataRange().getValues().slice(1).map(r=>Object.fromEntries(headers.map((h,i)=>[h,r[i]])))
+}
+function records(){
+ return rows_(table_()).map(r=>({...r,updatedAt:String(r.updatedAt)}))
+}
+function openRegistry(){
+ table_()
+ const html=HtmlService.createHtmlOutput(`
+ <style>body{font:14px system-ui;color:#123860;padding:6px}input,select,button{width:100%;box-sizing:border-box;padding:9px;border:1px solid #95afcc;border-radius:7px;margin:4px 0 13px}button{color:white;background:#10396d;font-weight:bold}#active{width:auto}#msg{color:#076760;overflow-wrap:anywhere}</style>
+ <h3>Daftar atau sunting kelas</h3>
+ <label>Rekod pensyarah dan kelas<select id="record"></select></label>
+ <form id="form">
+ <label>Nama pensyarah<input id="name" required maxlength="100"></label>
+ <label>E-mel pemilik Drive dan Sheet<input id="email" type="email" required></label>
+ <label>Kelas<input id="group" required maxlength="100"></label>
+ <label>Pautan folder Google Drive<input type="url" id="folder" required></label>
+ <label>Pautan Google Sheet keputusan<input type="url" id="sheet" required></label>
+ <label><input id="active" type="checkbox" checked> Aktif</label>
+ <button id="save">Simpan dan selaraskan</button></form>
+ <p id="msg" role="status"></p>
+ <small>Untuk kelas tambahan pilih rekod baharu dan gunakan e-mel yang sama. Hanya kelas aktif dipaparkan kepada pelajar.</small>
+ <script>
+ const el=id=>document.getElementById(id)
+ let rows=[]
+ function fail(e){el('msg').textContent=e.message;el('save').disabled=false}
+ function load(data){
+  rows=data
+  el('record').replaceChildren(new Option('Rekod baharu',''),...rows.map(r=>new Option(r.name+' · '+r.className+(r.active?'':' (tidak aktif)'),r.id)))
+  el('record').onchange()
+  el('save').disabled=false
+ }
+ el('record').onchange=()=>{
+  const r=rows.find(x=>x.id===el('record').value)
+  el('form').reset()
+  if(!r)return
+  el('name').value=r.name;el('group').value=r.className;el('email').value=r.email
+  el('folder').value='https://drive.google.com/drive/folders/'+r.answerFolderId
+  el('sheet').value='https://docs.google.com/spreadsheets/d/'+r.resultSheetId+'/edit'
+  el('active').checked=r.active
+ }
+ el('form').onsubmit=e=>{
+  e.preventDefault()
+  el('save').disabled=true;el('msg').textContent='Menyimpan…'
+  const data=Object.fromEntries(['record','name','email','group','folder','sheet'].map(k=>[k,el(k).value.trim()]))
+  data.active=el('active').checked
+  google.script.run.withFailureHandler(fail).withSuccessHandler(d=>{load(d);el('msg').textContent='Berjaya diselaraskan.'}).saveRecord(data)
+ }
+ google.script.run.withFailureHandler(fail).withSuccessHandler(load).records()
+ </script>`)
+ SpreadsheetApp.getUi().showSidebar(html.setTitle('NumSphere · Pensyarah dan kelas'))
+}
+function allowedFile_(file,email){
+ const me=Session.getEffectiveUser().getEmail()
+ if(file.isTrashed()||file.getSharingAccess()!==DriveApp.Access.PRIVATE||file.getOwner()?.getEmail().toLowerCase()!==email||
+  [...file.getEditors(),...file.getViewers()].some(u=>![me.toLowerCase(),email].includes(u.getEmail().toLowerCase()))||
+  (me.toLowerCase()!==email&&!file.getEditors().some(u=>u.getEmail()===me)))
+  throw Error('Semak pemilik. Hadkan perkongsian kepada pemilik dan admin sebagai Editor.')
+}
+function destination_(r){
+ if(r.resultSheetId===props().getProperty('book'))throw Error('Gunakan helaian keputusan berasingan.')
+ const folder=DriveApp.getFolderById(r.answerFolderId)
+ allowedFile_(folder,r.email)
+ allowedFile_(DriveApp.getFileById(r.resultSheetId),r.email)
+ return {folder,tab:nsTab_(SpreadsheetApp.openById(r.resultSheetId),true)}
+}
+function saveRecord(d){
+ const lock=LockService.getScriptLock();lock.waitLock(30000)
+ try{
+  const t=table_(),rows=rows_(t),index=rows.findIndex(r=>r.id===d.record),old=rows[index]
+  const email=d.email.toLowerCase()
+  const answerFolderId=d.folder.match(/^https:\/\/drive\.google\.com\/drive\/(?:u\/\d+\/)?folders\/([\w-]+)/)?.[1]
+  const resultSheetId=d.sheet.match(/^https:\/\/docs\.google\.com\/spreadsheets\/(?:u\/\d+\/)?d\/([\w-]+)/)?.[1]
+  if(!answerFolderId||!resultSheetId||!/^\S+@\S+\.\S+$/.test(email)||[d.name,d.group,email].some(x=>!x||x.length>100||/^[=+@-]/.test(x)))throw Error('Semak nama, e-mel, kelas dan pautan.')
+  if(d.record&&!old)throw Error('Buka semula panel.')
+  if(rows.some(r=>r.id!==d.record&&r.email===email&&r.className.toLowerCase()===d.group.toLowerCase()))throw Error('Kelas sudah wujud.')
+  const person=rows.find(r=>r.email===email)
+  const same=old&&old.email===email&&old.answerFolderId===answerFolderId&&old.resultSheetId===resultSheetId
+  if(old&&!same&&call_('list').items.some(item=>item.startsWith('gs-'+old.id+'/')))throw Error('Selaraskan penghantaran tertunggak dahulu.')
+  const r={id:old?.id||Utilities.getUuid(),lecturerId:person?.lecturerId||Utilities.getUuid(),name:d.name,email,className:d.group,answerFolderId,resultSheetId,active:d.active===true,updatedAt:new Date(),route:same?old.route:Utilities.getUuid()}
+  if(r.active)destination_(r)
+  t.getRange(old?index+2:rows.length+2,1,1,headers.length).setValues([headers.map(k=>r[k])])
+  SpreadsheetApp.flush()
+  publish_(rows_(t))
+  return records()
+ }finally{lock.releaseLock()}
+}
+function publish_(rows){
+ const active=rows.filter(r=>r.active===true).map(r=>({id:r.id,owner:r.lecturerId,name:r.name,group:r.className,route:r.route}))
+ call_('publish',{rows:active})
+ if(!ScriptApp.getProjectTriggers().some(t=>t.getHandlerFunction()==='runRegistry'))ScriptApp.newTrigger('runRegistry').timeBased().everyMinutes(5).create()
+}
+const NS_HEADERS = ['Receipt','Submitted (UTC)','Class','Assessment','Student','Registration','Q1','Q2','Q3','Score','Maximum','File 1','File 2','File 3','File 4'];
+
+function nsTab_(book,create) {
+  let tab=book.getSheetByName('NumSphere_Results');
+  if(!tab && create)tab=book.insertSheet('NumSphere_Results');
+  if(!tab)throw Error('Results tab missing.');
+  if(!tab.getLastRow() && create) {
+    tab.appendRow(NS_HEADERS);
+    tab.setFrozenRows(1);
+    tab.getRange('A1:O1').setBackground('#10396d').setFontColor('#ffffff').setFontWeight('bold');
+  }
+  if(JSON.stringify(tab.getRange('A1:O1').getValues()[0])!==JSON.stringify(NS_HEADERS))
+    throw Error('Use a new sheet or restore the NumSphere_Results header.');
+  return tab;
+}
+function nsDigest_(blob) {
+  return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,blob.getBytes()).map(n=>('0'+((n+256)%256).toString(16)).slice(-2)).join('');
+}
+function nsFile_(folder,row,f,i) {
+  const name=row.id+'-'+row.receipt+'-'+(i+1)+'.'+f.ext;
+  const previous=folder.getFilesByName(name);
+  const mime={pdf:'application/pdf',png:'image/png',jpg:'image/jpeg'}[f.ext];
+  if(!mime)throw Error('Unexpected attachment type.');
+  const saved=previous.hasNext()?previous.next():folder.createFile(Utilities.newBlob(Utilities.base64Decode(f.data),mime,name));
+  if(saved.getSharingAccess()!==DriveApp.Access.PRIVATE)throw Error('Semak perkongsian fail.');
+  if(!saved.getEditors().some(u=>u.getEmail().toLowerCase()===row.email)&&saved.getOwner().getEmail().toLowerCase()!==row.email) saved.addEditor(row.email);
+  const hash=nsDigest_(saved.getBlob());
+  if(hash!==f.hash)throw Error('File verification failed. Keep the Netlify copy.');
+  return {hash:hash,id:saved.getId()};
+}
+function nsSafe_(text) {
+  return /^[\s]*[=+@-]/.test(String(text))?"'"+text:String(text);
+}
+function runRegistry(){
+ const lock=LockService.getScriptLock()
+ if(!lock.tryLock(1000))return
+ try{
+  const rows=rows_(table_())
+  if(!rows.length)throw Error('Daftar kelas dahulu.')
+  publish_(rows)
+  const start=Date.now(),items=call_('list').items
+  const offset=Number(props().getProperty('offset')||0)%Math.max(items.length,1)
+  let errors=0,count=0
+  for(const item of items.slice(offset).concat(items.slice(0,offset))){
+   if(Date.now()-start>210000||count>=20)break
+   count++
+   try{
+    const r=rows.find(x=>'gs-'+x.id===item.split('/')[0])
+    if(!r)throw Error('Kelas tiada.')
+    const route=r.route
+    const row=call_('get',{item,route})
+    if(row.skip)continue
+    const {folder,tab}=destination_(r)
+    row.email=r.email
+        const files=row.files.map((f,i)=>nsFile_(folder,row,f,i));
+        const links=files.map(f=>'https://drive.google.com/open?id='+f.id);
+        const find=()=>tab.getRange(1,1,tab.getLastRow(),1).createTextFinder(row.receipt).matchEntireCell(true).findNext();
+        if(!find()){
+          tab.appendRow([row.receipt,row.time,nsSafe_(row.group),row.assessment,nsSafe_(row.name),"'"+row.reg,...row.answers,row.score,10,...links]);
+          SpreadsheetApp.flush();
+        }
+        const found=find();
+        if(!found)throw Error('Missing row.');
+        const values=tab.getRange(found.getRow(),1,1,15).getValues()[0];
+        if(Number(values[9])!==row.score || links.some((link,i)=>values[11+i]!==link))throw Error('Check receipt.');
+    call_('confirm',{item,route,files})
+   }catch(e){errors++;console.warn(item+' '+e.message)}
+  }
+  props().setProperty('offset',String(offset+count))
+  if(errors)throw Error('Semak Executions. Rekod belum disahkan akan dicuba semula.')
+ }finally{lock.releaseLock()}
+}
