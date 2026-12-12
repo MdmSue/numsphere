@@ -79,17 +79,28 @@ function navigation(){
  }
  item($('tabs'),'button','Review',review).classList.toggle('active',index===3)
 }
-function expression(i){
- const [a,b,c,,factor]=papers[id][i]
- return i?'lim (x → '+a+')  '+(factor||'')+'('+b+') / ('+c+')':b
+function questionText(i,html=false){
+ const [a,b,c,point,factor]=papers[id][i]
+ const limit=x=>html?'<span class="lim">lim<small>x → '+x+'</small></span>':'lim (x → '+x+') '
+ const fraction=(n,d)=>html?'<span class="frac"><span>'+n+'</span><span>'+d+'</span></span>':'('+n+') / ('+d+')'
+ if(i){
+  const f=fraction(b,c)
+  const wrap=factor||i===2
+  const grouped=html?'<span class="grouped"><span>(</span>'+f+'<span>)</span></span>':'('+f+')'
+  return ['Evaluate the limit.',limit(a)+(factor||'')+(wrap?grouped:f)]
+ }
+ if(!point)return [a,b]
+ const given=text=>html?'<span class="given">'+limit(point)+text+'</span>':limit(point)+text
+ const prompt='Given '+given(a)+(factor?' and '+given(factor):'')+', evaluate the following limit.'
+ return [prompt,limit(point)+(b.includes(' / ')?fraction(...b.split(' / ')):b)]
 }
 function render(i){
  message();finish();index=i;navigation()
  $('review').hidden=true;$('question').hidden=false
- const [a,b,c,,factor]=papers[id][i]
  $('heading').textContent='Question '+(i+1)+' · '+marks[i]+' marks'
- $('prompt').textContent=i?'Evaluate the limit.':a
- $('formula').innerHTML=i?'<span class="lim">lim<small>x → '+a+'</small></span>'+(factor||'')+'<span class="frac"><span>'+b+'</span><span>'+c+'</span></span>':b
+ const [prompt,formula]=questionText(i,true)
+ $('prompt').innerHTML=prompt
+ $('formula').innerHTML=formula
  $('choices').replaceChildren()
  options(id,i).forEach((value,n)=>{
   const button=item($('choices'),'button',letters[n]+' · '+value,()=>{
@@ -163,7 +174,7 @@ async function pdf(){
   c.fillStyle='#103465';c.font='bold 38px sans-serif'
   c.fillText('NumSphere · DBM30243 · Numerical Analysis',50,82)
   c.font='32px sans-serif'
-  const lines=[title(id),profile.classId?profile.name+' · '+profile.reg:'Independent Practice','Question '+(i+1)+' · '+marks[i]+' marks',i?'Evaluate the limit.':papers[id][0][0],expression(i),'Selected answer: '+selected(i),'Working']
+  const lines=[title(id),profile.classId?profile.name+' · '+profile.reg:'Independent Practice','Question '+(i+1)+' · '+marks[i]+' marks',...questionText(i),'Selected answer: '+selected(i),'Working']
   lines.forEach((line,j)=>c.fillText(line,50,150+j*66,1100))
   c.save();c.translate(50,610);c.scale(11/12,11/12);paint(c,i);c.restore()
   c.strokeStyle='#a8cce6';c.strokeRect(50,610,1100,880)
