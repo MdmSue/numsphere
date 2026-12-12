@@ -28,11 +28,18 @@ body{max-width:690px}#message{padding:10px;color:#11554f}input{margin-top:6px}#a
 <label>New password · at least 12 characters<input id="nextPass" type="password" required minlength="12" maxlength="128" autocomplete="new-password"></label>
 <label>Confirm new password<input id="again" required type="password" autocomplete="new-password"></label><button class="primary">Change password</button></form></details></section>
 <div id="normal">
-<section id="storage"><h2>My Google Sheet</h2>
+<section id="storage"><h2>My results &amp; files</h2>
+<p>Choose a class and open its inbox to download marks as CSV and student working as ZIP. Downloading does not delete the originals.</p>
+<details><summary>My spreadsheet · optional</summary>
+<p>Keep a private shortcut here. Import the CSV manually in Google Sheets or open it in Excel. Saving a link does not grant access or sync records.</p>
+<form id="bookmark"><label>Google Sheet link<input type="url" id="shortcut" placeholder="https://docs.google.com/spreadsheets/d/…"></label>
+<button class="primary">Save link</button> <a id="visit" target="_blank" rel="noopener noreferrer" hidden>Open sheet ↗</a>
+<small>Clear the field and save to remove the link.</small></form></details>
+<div id="legacy" hidden><h3>Google connection</h3>
 <p id="storeState"></p><p>Use a private spreadsheet you own. New results for all your classes go to the NumSphere_Results tab. Attached work goes to a private folder in your Google Drive.</p>
 <form id="connect"><label>Google Sheet link<input type="url" id="sheet" placeholder="https://docs.google.com/spreadsheets/d/…" required></label>
 <button class="primary">Connect Google Drive</button></form>
-<div class="row"><a id="openSheet" hidden target="_blank" rel="noopener noreferrer">Open results</a><a id="openFolder" hidden target="_blank" rel="noopener noreferrer">Open folder</a><button id="disconnect" hidden>Disconnect</button></div></section>
+<div class="row"><a id="openSheet" hidden target="_blank" rel="noopener noreferrer">Open results</a><a id="openFolder" hidden target="_blank" rel="noopener noreferrer">Open folder</a><button id="disconnect" hidden>Disconnect</button></div></div></section>
 <section id="admin" hidden>
 <h2>Register a lecturer &amp; assign a class</h2>
 <p>Give new lecturers their temporary password privately. They must change it on first sign-in. Leave the field blank for an existing account.</p>

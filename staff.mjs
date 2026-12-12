@@ -21,6 +21,48 @@ function download(blob,name){
  a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove()
  setTimeout(()=>URL.revokeObjectURL(a.href),60000)
 }
+function csvCell(value){
+ const text=String(value??'')
+ const escaped=/^[\s\u0000-\u001f]*[=+@-]/.test(text)?"'"+text:text
+ return '"'+escaped.replaceAll('"','""')+'"'
+}
+async function exportResults(button,rows,auth,token){
+ button.disabled=true
+ try{
+  const data=[['Receipt','Submitted (UTC)','Class','Assessment','Name','Registration','Q1','Q2','Q3','Score','Maximum']]
+  for(let i=0;i<rows.length;i+=10){
+   button.textContent='Preparing '+i+' / '+rows.length
+   const batch=await submissions({...auth,action:'results',ids:rows.slice(i,i+10).map(r=>r.receipt)})
+   if(token!==session)return
+   for(const r of batch)data.push([r.receipt,new Date(r.time).toISOString(),r.group,title(r.id),r.name,r.reg,...r.answers.map(a=>letters[a]),r.score,10])
+  }
+  const csv=data.map(row=>row.map(csvCell).join(',')).join('\r\n')
+  download(new Blob(['\uFEFF',csv],{type:'text/csv;charset=utf-8'}),'NumSphere-'+data[1][2].replace(/[^a-z0-9_-]/gi,'_')+'-results.csv')
+ }catch(e){message(e.message)}
+ finally{button.disabled=false;button.textContent='Download results (CSV)'}
+}
+async function archive(button,rows,auth,token){
+ const label=button.textContent
+ button.disabled=true
+ try{
+  const {zipSync}=await import('./lib/fflate.mjs')
+  const files={}
+  for(const [index,row] of rows.entries()){
+   button.textContent='Preparing '+(index+1)+' / '+rows.length
+   const data=await submissions({...auth,action:'read',receipt:row.receipt})
+   if(token!==session)return
+   const folder=row.id+'/'+data.reg.replace(/[^a-zA-Z0-9_-]/g,'_')+'-'+row.receipt+'/'
+   data.files.forEach((file,i)=>{
+    files[folder+(i+1)+'.'+file.ext]=Uint8Array.from(atob(file.data),c=>c.charCodeAt(0))
+   })
+   if(data.driveFiles?.length){
+    files[folder+'Drive-links.txt']=new TextEncoder().encode(data.driveFiles.map(f=>'https://drive.google.com/open?id='+f.id).join('\n'))
+   }
+  }
+  download(new Blob([zipSync(files,{level:0})],{type:'application/zip'}),'NumSphere-'+rows[0].receipt.slice(0,10)+'.zip')
+ }catch(e){message(e.message)}
+ finally{button.disabled=false;button.textContent=label}
+}
 let session=0
 function lock(){
  session++;$('rows').replaceChildren();message()
@@ -34,6 +76,17 @@ $('load').onclick=async()=>{
   const rows=await submissions({...auth,action:'list'})
   if(token!==session)return
   item($('rows'),'h3',rows.length+' submissions')
+  if(rows.length)item($('rows'),'button','Download results (CSV)',e=>exportResults(e.currentTarget,rows,auth,token))
+  const uploads=rows.filter(row=>row.files)
+  if(uploads.length){
+   const batches=item($('rows'),'details','')
+   item(batches,'summary','Download working (ZIP) · '+uploads.length+' submissions')
+   item(batches,'small','Up to 10 submissions per ZIP. Save these private files on an approved device. Originals stay in the inbox.')
+   for(let i=0;i<uploads.length;i+=10){
+    const part=uploads.slice(i,i+10)
+    item(batches,'button','ZIP · '+(i+1)+'–'+(i+part.length),e=>archive(e.currentTarget,part,auth,token))
+   }
+  }
   for(const row of rows){
    const box=item($('rows'),'article','')
    item(box,'strong',title(row.id)+' · '+row.score+'/10')
@@ -99,7 +152,9 @@ async function dashboard(){
  clearTimeout(expiry)
  expiry=setTimeout(()=>{signIn();note('Session ended. Sign in again.')},3600000)
  if(user.temporary)return
+ showLink(user.bookmark)
  const storage=user.storage
+ $('legacy').hidden=!storage.sheet
  $('storeState').textContent=storage.sheet?'Connected · '+storage.title:storage.ready?'Paste your link, then select the same sheet in Google.':'Google connection awaits project setup. Current submissions use Netlify storage.'
  $('openSheet').hidden=$('openFolder').hidden=$('disconnect').hidden=!storage.sheet
  $('sheet').value=storage.sheet?'https://docs.google.com/spreadsheets/d/'+storage.sheet+'/edit':''
@@ -158,6 +213,16 @@ submit('change',async()=>{
  if($('nextPass').value!==$('again').value)return message('Passwords must match.')
  await api({action:'changePassword',current:$('current').value,password:$('nextPass').value})
  signIn();note('Password changed. Sign in with the new password.')
+})
+function showLink(id){
+ $('visit').hidden=!id
+ $('shortcut').value=id?'https://docs.google.com/spreadsheets/d/'+id+'/edit':''
+ $('visit').href=$('shortcut').value
+}
+submit('bookmark',async()=>{
+ await api({action:'bookmark',link:$('shortcut').value})
+ showLink((await api({action:'me'})).bookmark)
+ note($('shortcut').value?'Private shortcut saved.':'Shortcut removed.')
 })
 submit('connect',async()=>{
  const response=await api({action:'google:start',link:$('sheet').value.trim()})

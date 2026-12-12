@@ -32,9 +32,20 @@ export async function handle(req,store){
  if(req.method!=='POST'||!req.headers.get('content-type')?.startsWith('application/json'))return fail('Invalid request',400)
  const body=await req.json()
  const r=roster.find(x=>x.id===body.classId)
- if(body.action==='list'||body.action==='read'){
+ if(body.action==='list'||body.action==='read'||body.action==='results'){
   if(!r||!await allowed(req,db,r))return fail('Please sign in with an authorised account.',403)
   const prefix='inbox/'+r.id+'/'
+  if(body.action==='results'){
+   if(!Array.isArray(body.ids)||body.ids.length>10||body.ids.some(id=>typeof id!=='string'||!/^[a-f0-9]{36}$/.test(id)))return fail('Invalid selection')
+   const records=[]
+   for(const id of body.ids){
+    const data=await db.get(prefix+id,{type:'json'})
+    if(!data)return fail('Submission missing. Refresh and retry.',404)
+    const {receipt,name,reg,time,answers,score}=data
+    records.push({receipt,name,reg,time,answers,score,id:data.id,group:r.group})
+   }
+   return json(records)
+  }
   if(body.action==='read'){
    if(!/^[a-f0-9-]{36}$/.test(body.receipt))return fail('Invalid receipt')
    const entry=await db.get(prefix+body.receipt,{type:'json'})
