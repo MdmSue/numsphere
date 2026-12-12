@@ -110,10 +110,11 @@ export async function staff(req,db){
  }
  if(b.action!=='assign'||!emailOk(email)||!['name','group'].every(k=>typeof b[k]==='string'&&b[k].trim()&&b[k].length<=90))return deny()
  if(b.id&&(!row||row.owner))return deny()
- let account=await findUser(email)
+ const self=email===u.email.trim().toLowerCase()
+ let account=self?u:await findUser(email)
  const created=!account
  if(!account)account=await admin.createUser({email,password:randomBytes(36).toString('hex')})
- if(!account.id||account.roles?.includes('admin'))return reply({error:'Use a separate lecturer account.'},400)
+ if(!account.id||(!self&&account.roles?.includes('admin')))return reply({error:'Another admin must assign their own classes.'},400)
  const id=row?.id||randomUUID()
  await db.setJSON('classes/'+id,{id,group:b.group.trim(),name:b.name.trim(),owner:account.id,email,code:randomBytes(8).toString('hex')})
  let sent=false

@@ -108,6 +108,10 @@ async function dashboard(){
    try{await api({action:'unlink',id:r.id});await dashboard()}catch(e){message(e.message)}
   })
  }
+ $('useMine').onclick=()=>{
+  $('lectEmail').value=user.email
+  $('teacher').focus()
+ }
  $('existing').onchange=()=>{
   const r=user.groups.find(r=>r.id===$('existing').value)
   $('teacher').value=r?.name||'';$('group').value=r?.group||''
