@@ -1,12 +1,14 @@
-// NumSphere · paste in a NEW private spreadsheet under Extensions > Apps Script.
-// Run setupNumSphere once. No web app deployment is needed.
-const NS_OWNER = '__OWNER__';
-const NS_SHEET = '__SHEET__';
-const NS_ONCE = '__ONCE__';
+// NumSphere master template. Do not activate the master or add any credentials.
+function onOpen() {
+  SpreadsheetApp.getUi().createMenu('NumSphere')
+    .addItem('Activate', 'setupNumSphere')
+    .addItem('Sync now', 'syncNumSphere')
+    .addItem('Remove timer', 'stopNumSphere').addToUi();
+}
 const NS_HEADERS = ['Receipt','Submitted (UTC)','Class','Assessment','Student','Registration','Q1','Q2','Q3','Score','Maximum','File 1','File 2','File 3','File 4'];
 
 function nsCall_(settings,action,extra) {
-  const payload = Object.assign({id:NS_OWNER,sheet:NS_SHEET,folder:settings.folder,token:settings.token,action:action},extra || {});
+  const payload = Object.assign({id:settings.owner,sheet:settings.sheet,folder:settings.folder,token:settings.token,action:action},extra || {});
   const response = UrlFetchApp.fetch('https://numsphere.netlify.app/.netlify/functions/sync',{
     method:'post',contentType:'application/json',payload:JSON.stringify(payload),
     followRedirects:false,muteHttpExceptions:true
@@ -35,7 +37,13 @@ function nsTab_(book,create) {
 }
 function setupNumSphere() {
   const book=SpreadsheetApp.getActiveSpreadsheet();
-  if(!book || book.getId()!==NS_SHEET)throw Error('Open Apps Script from the sheet you linked in NumSphere.');
+  const ui=SpreadsheetApp.getUi();
+  const result=ui.prompt('Activate your private copy','Paste your one-time code from NumSphere. Never enter your password.',ui.ButtonSet.OK_CANCEL);
+  if(result.getSelectedButton()!==ui.Button.OK)return;
+  const code=result.getResponseText().trim().split('.');
+  if(code.length!==3 || !/^[a-zA-Z0-9_-]{10,160}$/.test(code[0]) || !/^[a-f0-9]{64}$/.test(code[2]) || code[1]!==book.getId())
+    throw Error('Generate a code with the link to this exact copy.');
+  const [NS_OWNER,NS_SHEET,NS_ONCE]=code;
   nsPrivate_(DriveApp.getFileById(NS_SHEET));
   nsTab_(book,true);
   const props=PropertiesService.getUserProperties();
@@ -44,13 +52,14 @@ function setupNumSphere() {
   if(!old || old.tag!==NS_ONCE.slice(-16) || old.owner!==NS_OWNER) {
     const folder=old && old.owner===NS_OWNER?DriveApp.getFolderById(old.folder):DriveApp.createFolder('NumSphere DBM30243 · '+book.getName());
     nsPrivate_(folder);
-    settings={folder:folder.getId(),token:NS_ONCE,owner:NS_OWNER,tag:NS_ONCE.slice(-16)};
+    settings={sheet:NS_SHEET,folder:folder.getId(),token:NS_ONCE,owner:NS_OWNER,tag:NS_ONCE.slice(-16)};
     settings.token=nsCall_(settings,'pair').token;
     props.setProperty('NS_SETTINGS',JSON.stringify(settings));
   }
   const triggers=ScriptApp.getProjectTriggers().filter(t=>t.getHandlerFunction()==='syncNumSphere');
   if(!triggers.length)ScriptApp.newTrigger('syncNumSphere').timeBased().everyMinutes(5).create();
   syncNumSphere();
+  ui.alert("Connected. New submissions will sync automatically.");
 }
 function nsDigest_(blob) {
   return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,blob.getBytes()).map(n=>('0'+((n+256)%256).toString(16)).slice(-2)).join('');
@@ -75,7 +84,8 @@ function syncNumSphere() {
   try{
     const started=Date.now();
     const settings=JSON.parse(PropertiesService.getUserProperties().getProperty('NS_SETTINGS')||'null');
-    if(!settings || settings.owner!==NS_OWNER)throw Error('Run setupNumSphere first.');
+    if(!settings || !settings.sheet)throw Error('Choose NumSphere > Activate first.');
+    const NS_SHEET=settings.sheet;
     const items=nsCall_(settings,'list').items;
     if(!items.length)return;
     nsPrivate_(DriveApp.getFileById(NS_SHEET));

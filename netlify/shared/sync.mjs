@@ -23,7 +23,7 @@ export async function configure(db,u,b){
  if(b.action!=='sync:prepare'||await db.get('sync/'+u.id))return denied()
  if(await db.get('google/'+u.id))return reply({error:'Disconnect the old Google integration first.'},400)
  const sheet=await db.get('bookmark/'+u.id)
- if(!valid(sheet))return reply({error:'Save your private Google Sheet link first.'},400)
+ if(!valid(sheet)||sheet===await db.get("settings/template"))return reply({error:'Save your private Google Sheet link first.'},400)
  const secret=randomBytes(32).toString('hex')
  await db.setJSON(setup,{hash:digest(secret),expires:Date.now()+900000,sheet,move:b.move===true,email:u.email})
  return reply({id:u.id,secret,sheet})

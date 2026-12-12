@@ -224,11 +224,17 @@ window.addEventListener('pagehide',clearScript)
 function renderSync(user){
  clearScript()
  const s=user.sync
+ const master=user.template
+ $('master').hidden=user.role!=='Admin'
+ $('masterLink').value=master?'https://docs.google.com/spreadsheets/d/'+master+'/edit':''
+ $('createCopy').href=master?'https://docs.google.com/spreadsheets/d/'+master+'/copy':''
+ $('startCopy').hidden=!!s||!master
+ $('waiting').hidden=!!s||!!master
  showLink(s?.sheet||user.bookmark)
  $('shortcut').disabled=$('bookmark').querySelector('button').hidden=!!s
  $('bookmark').querySelector('small').hidden=!!s
  $('paired').hidden=!s
- $('pairing').hidden=!!s
+ $('pairing').hidden=!!s||!master
  $('driveFolder').href=s?'https://drive.google.com/drive/folders/'+s.folder:''
  $('syncStatus').textContent=s?'Connected · '+(s.move?'Move verified attachments':'Keep both copies')+' · Last poll: '+(s.last?new Date(s.last).toLocaleString():'waiting')+'. Check your sheet for completed transfers.':'Optional · Sync off'
 }
@@ -241,22 +247,19 @@ function syncButton(id,fn){
 }
 syncButton('prepare',async()=>{
  clearScript()
- const response=await fetch('/NumSphere.gs.txt',{cache:'no-store'})
- const template=await response.text()
- if(!response.ok||!template.includes('function setupNumSphere()'))throw Error('Script unavailable. Reload and retry.')
  const link=$('shortcut').value.trim()
  if(!link)throw Error('Enter your private Google Sheet link.')
  await api({action:'bookmark',link})
  const setup=await api({action:'sync:prepare',move:$('move').checked})
  if($('workspace').hidden)return
  showLink(setup.sheet)
- $('scriptCode').value=template.replace('__OWNER__',setup.id).replace('__SHEET__',setup.sheet).replace('__ONCE__',setup.secret)
+ $('scriptCode').value=[setup.id,setup.sheet,setup.secret].join('.')
  $('generated').hidden=false
- $('syncNote').textContent='Regenerate the script if you change the link or storage option.'
+ $('syncNote').textContent='Regenerate the code if you change the link or storage option.'
 })
 $('shortcut').oninput=$('move').onchange=clearScript
 syncButton('copyCode',async()=>{
- try{await navigator.clipboard.writeText($('scriptCode').value);$('syncNote').textContent='Copied. Paste into Code.gs.'}
+ try{await navigator.clipboard.writeText($('scriptCode').value);$('syncNote').textContent='Copied. In your copy choose NumSphere → Activate.'}
  catch{$('scriptCode').select();$('syncNote').textContent='Select Copy on your device.'}
 })
 syncButton('checkSync',async()=>renderSync(await api({action:'me'})))
@@ -265,13 +268,19 @@ syncButton('stopSync',async()=>{
  await api({action:'sync:stop'})
  renderSync(await api({action:'me'}))
  $('move').checked=false
- $('syncNote').textContent='Disconnected. Run stopNumSphere in Apps Script to remove its timer.'
+ $('syncNote').textContent='Disconnected. Choose NumSphere → Remove timer in your sheet. For older scripts run stopNumSphere.'
 })
 function showLink(id){
  $('visit').hidden=!id
  $('shortcut').value=id?'https://docs.google.com/spreadsheets/d/'+id+'/edit':''
  $('visit').href=$('shortcut').value
 }
+submit('saveMaster',async()=>{
+ await api({action:'template',link:$('masterLink').value})
+ renderSync(await api({action:'me'}))
+ $('master').open=false
+ $('syncNote').textContent='Template saved. Use Create My Spreadsheet for your own classes.'
+})
 submit('bookmark',async()=>{
  await api({action:'bookmark',link:$('shortcut').value})
  showLink((await api({action:'me'})).bookmark)

@@ -116,12 +116,21 @@ export async function staff(req,db){
  }
  if(u.temporary)return b.action==='me'?reply({email:u.email,temporary:true,groups:[]}):deny()
  if(b.action?.startsWith('sync:'))return configure(db,u,b)
- if(b.action==='bookmark'){
-  if(await syncStatus(db,u.id))return deny()
-  await db.delete('setup/'+u.id)
+ if(b.action==='bookmark'||b.action==='template'){
+  const master=b.action==='template'
+  if(master&&!u.isAdmin)return deny()
   const link=String(b.link||'').trim()
   const match=link.match(/^https:\/\/docs\.google\.com\/spreadsheets\/(?:u\/\d+\/)?d\/([\w-]{10,160})(?:[/?#]|$)/)
   if(link&&!match)return reply({error:'Enter a Google Sheets link or leave the field blank to remove it.'},400)
+  if(master){
+   if(!match)return reply({error:'Enter the blank master sheet link.'},400)
+   if(match[1]===(await syncStatus(db,u.id))?.sheet||match[1]===await db.get('bookmark/'+u.id))return reply({error:'Use a separate blank master.'},400)
+   await db.set('settings/template',match[1])
+   return reply({ok:true})
+  }
+  if(await syncStatus(db,u.id))return deny()
+  if(match&&match[1]===await db.get('settings/template'))return reply({error:'Make a copy and paste the copy link.'},400)
+  await db.delete('setup/'+u.id)
   if(match)await db.set('bookmark/'+u.id,match[1])
   else await db.delete('bookmark/'+u.id)
   return reply({ok:true})
@@ -134,7 +143,7 @@ export async function staff(req,db){
  if(b.action==='me'){
   const groups=roster.filter(r=>u.isAdmin||r.owner===u.id).map(r=>({id:r.id,name:r.name,group:r.group,...(u.isAdmin?{email:r.email}:{} )}))
   if(!u.isAdmin&&!groups.length)return noAssignment()
-  return reply({email:u.email,role:u.isAdmin?'Admin':'Lecturer',groups,sync:await syncStatus(db,u.id),bookmark:await db.get('bookmark/'+u.id),storage:await googleStatus(db,u.id)})
+  return reply({email:u.email,role:u.isAdmin?'Admin':'Lecturer',groups,template:await db.get("settings/template"),sync:await syncStatus(db,u.id),bookmark:await db.get('bookmark/'+u.id),storage:await googleStatus(db,u.id)})
  }
  if(!u.isAdmin)return deny()
  const row=roster.find(r=>r.id===b.id)
