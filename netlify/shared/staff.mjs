@@ -1,3 +1,4 @@
+import {googleAction,googleStatus} from './google.mjs'
 import {admin,verifyRequestOrigin} from '@netlify/identity'
 import {randomBytes,randomUUID,createHash} from 'node:crypto'
 const validId=id=>typeof id==='string'&&/^[a-zA-Z0-9_-]{1,64}$/.test(id)
@@ -42,12 +43,12 @@ async function current(req,db){
  if(!s||s.until<=Date.now()){if(s)await db.delete(key);return null}
  const user=await admin.getUser(s.id)
  if(!user.confirmedAt||user.email!==s.email||s.version!==await db.get('version/'+s.id))return null
- return {key,id:user.id,email:user.email,isAdmin:user.roles?.includes('admin')===true}
+ return {key,id:user.id,email:user.email,temporary:!!await db.get('temporary/'+user.id),isAdmin:user.roles?.includes('admin')===true}
 }
 export async function allowed(req,db,r){
  if(!sameSite(req))return false
  const user=await current(req,db)
- return !!user&&(user.isAdmin||r.owner===user.id)
+ return !!user&&!user.temporary&&(user.isAdmin||r.owner===user.id)
 }
 async function findUser(email){
  for(let page=1;;page++){
@@ -74,6 +75,7 @@ export async function staff(req,db){
   const account=invite?await identity('/user',undefined,result.access_token):await identity('/user',{password},result.access_token)
   if(!account?.id)return failed()
   await db.set('version/'+account.id,randomUUID())
+  await db.delete('temporary/'+account.id)
   return reply({ok:true},200,cookie('',0))
  }
  const roster=await classes(db)
@@ -97,10 +99,29 @@ export async function staff(req,db){
   return reply({ok:true},200,cookie('',0))
  }
  if(!u)return reply({error:'Session unavailable. Allow cookies for this site and sign in again.'},403)
+ if(!u.isAdmin&&!roster.some(r=>r.owner===u.id&&!r.disabled))return noAssignment()
+ if(b.action==='changePassword'){
+  if(typeof b.current!=='string'||!b.current||password===b.current||password.length<12||password.length>128)
+   return reply({error:'Choose a different password of 12–128 characters.'},400)
+  const proof=await identity('/token',new URLSearchParams({grant_type:'password',username:u.email,password:b.current}))
+  if(!proof?.access_token)return reply({error:'Check your current password.'},400)
+  const verified=await identity('/user',undefined,proof.access_token)
+  if(verified?.id!==u.id)return deny()
+  const updated=await identity('/user',{password},proof.access_token)
+  if(updated?.id!==u.id)return reply({error:'Password update failed. Please retry.'},400)
+  await db.set('version/'+u.id,randomUUID())
+  await db.delete('temporary/'+u.id)
+  return reply({ok:true},200,cookie('',0))
+ }
+ if(u.temporary)return b.action==='me'?reply({email:u.email,temporary:true,groups:[]}):deny()
+ if(b.action?.startsWith('google:')){
+  try{return reply(await googleAction(db,u,b))}
+  catch(e){return reply({error:e.publicMessage||'Google connection failed. Check permissions and try again.'},400)}
+ }
  if(b.action==='me'){
   const groups=roster.filter(r=>u.isAdmin||r.owner===u.id).map(r=>({id:r.id,name:r.name,group:r.group,...(u.isAdmin?{email:r.email}:{} )}))
   if(!u.isAdmin&&!groups.length)return noAssignment()
-  return reply({email:u.email,role:u.isAdmin?'Admin':'Lecturer',groups})
+  return reply({email:u.email,role:u.isAdmin?'Admin':'Lecturer',groups,storage:await googleStatus(db,u.id)})
  }
  if(!u.isAdmin)return deny()
  const row=roster.find(r=>r.id===b.id)
@@ -113,11 +134,13 @@ export async function staff(req,db){
  const self=email===u.email.trim().toLowerCase()
  let account=self?u:await findUser(email)
  const created=!account
- if(!account)account=await admin.createUser({email,password:randomBytes(36).toString('hex')})
+ if(created){
+  if(password.length<12||password.length>128)return reply({error:'Enter a temporary password of 12–128 characters for a new lecturer.'},400)
+  account=await admin.createUser({email,password})
+  await db.set('temporary/'+account.id,'1')
+ }
  if(!account.id||(!self&&account.roles?.includes('admin')))return reply({error:'Another admin must assign their own classes.'},400)
  const id=row?.id||randomUUID()
  await db.setJSON('classes/'+id,{id,group:b.group.trim(),name:b.name.trim(),owner:account.id,email})
- let sent=false
- if(created)sent=!!await identity('/recover',{email}).catch(()=>null)
- return reply({created,sent})
+ return reply({created})
 }

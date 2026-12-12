@@ -45,6 +45,11 @@ $('load').onclick=async()=>{
      open.remove()
      item(box,'p',data.name+' · '+data.reg)
      data.answers.forEach((n,i)=>item(box,'div','Q'+(i+1)+' · '+letters[n]+' · '+options(row.id,i)[n]))
+     for(const f of data.driveFiles||[]){
+      const a=item(box,'a','Open '+f.ext.toUpperCase()+' in Drive ↗')
+      a.href='https://drive.google.com/open?id='+encodeURIComponent(f.id)
+      a.target='_blank';a.rel='noopener noreferrer';a.style.display='block'
+     }
      data.files.forEach((file,i)=>item(box,'button','Download '+(i+1)+' · '+file.ext.toUpperCase(),()=>{
       const bytes=Uint8Array.from(atob(file.data),c=>c.charCodeAt(0))
       download(new Blob([bytes],{type:'application/octet-stream'}),'NumSphere-'+row.receipt+'-'+(i+1)+'.'+file.ext)
@@ -88,7 +93,19 @@ async function dashboard(){
  const admin=user.role==='Admin'
  lock()
  $('auth').hidden=true;$('workspace').hidden=false;$('admin').hidden=!admin
- $('who').textContent=user.role+' · '+user.email
+ $('who').textContent=(user.role||'Staff')+' · '+user.email
+ $('normal').hidden=$('passwordBox').open=!!user.temporary
+ $('first').hidden=!user.temporary
+ clearTimeout(expiry)
+ expiry=setTimeout(()=>{signIn();note('Session ended. Sign in again.')},3600000)
+ if(user.temporary)return
+ const storage=user.storage
+ $('storeState').textContent=storage.sheet?'Connected · '+storage.title:storage.ready?'Paste your link, then select the same sheet in Google.':'Google connection awaits project setup. Current submissions use Netlify storage.'
+ $('openSheet').hidden=$('openFolder').hidden=$('disconnect').hidden=!storage.sheet
+ $('sheet').value=storage.sheet?'https://docs.google.com/spreadsheets/d/'+storage.sheet+'/edit':''
+ $('openSheet').href=$('sheet').value
+ $('openFolder').href='https://drive.google.com/drive/folders/'+storage.folder
+ if(location.search.includes('connected=1')){note('Google Sheet connected.');history.replaceState(null,'',location.pathname)}
  $('assigned').replaceChildren();$('classList').replaceChildren()
  $('existing').replaceChildren(new Option('New class',''))
  for(const r of user.groups){
@@ -117,8 +134,6 @@ async function dashboard(){
  }
  $('inbox').hidden=!$('classList').options.length
  if(!user.groups.length)item($('assigned'),'p','No assigned classes.')
- clearTimeout(expiry)
- expiry=setTimeout(()=>{signIn();note('Session ended. Sign in again.')},3600000)
 }
 submit('login',async()=>{
  const password=$('password').value;$('password').value=''
@@ -139,11 +154,25 @@ submit('reset',async()=>{
  await api({action,token,password:$('newPass').value})
  token=null;signIn();note('Password saved. Sign in with your new password.')
 })
+submit('change',async()=>{
+ if($('nextPass').value!==$('again').value)return message('Passwords must match.')
+ await api({action:'changePassword',current:$('current').value,password:$('nextPass').value})
+ signIn();note('Password changed. Sign in with the new password.')
+})
+submit('connect',async()=>{
+ const response=await api({action:'google:start',link:$('sheet').value.trim()})
+ location.assign(response.url)
+})
+$('disconnect').onclick=async()=>{
+ if(!confirm('Stop future exports? Existing files stay in Google. New submissions will use Netlify storage.'))return
+ try{await api({action:'google:disconnect'});await dashboard()}catch(e){message(e.message)}
+}
 submit('register',async()=>{
- const result=await api({action:'assign',email:$('lectEmail').value,name:$('teacher').value,group:$('group').value,id:$('existing').value})
+ const password=$('temporary').value;$('temporary').value=''
+ const result=await api({action:'assign',password,email:$('lectEmail').value,name:$('teacher').value,group:$('group').value,id:$('existing').value})
  $('register').reset()
  await dashboard()
- note(result.created?(result.sent?'Class assigned. Check the lecturer’s inbox for a setup link.':'Class assigned. Ask the lecturer to use Forgot password. This email could not be sent.'):'Class assigned to the existing account.')
+ note(result.created?'Lecturer registered. Share the temporary password privately.':'Class assigned to the existing account.')
 })
 $('logout').onclick=async()=>{
  signIn()

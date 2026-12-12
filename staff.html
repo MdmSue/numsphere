@@ -22,14 +22,25 @@ body{max-width:690px}#message{padding:10px;color:#11554f}input{margin-top:6px}#a
 <div class="row"><button class="primary">Save password</button><a href="/staff.html">Cancel</a></div></form></section>
 <div id="workspace" hidden>
 <div class="row spread"><b id="who"></b><button id="logout">Sign out</button></div>
+<section id="security"><details id="passwordBox"><summary>Change password</summary>
+<form id="change"><p id="first" hidden>Change your temporary password before opening your classes.</p>
+<label>Current password<input id="current" required type="password" autocomplete="current-password"></label>
+<label>New password · at least 12 characters<input id="nextPass" type="password" required minlength="12" maxlength="128" autocomplete="new-password"></label>
+<label>Confirm new password<input id="again" required type="password" autocomplete="new-password"></label><button class="primary">Change password</button></form></details></section>
+<div id="normal">
+<section id="storage"><h2>My Google Sheet</h2>
+<p id="storeState"></p><p>Use a private spreadsheet you own. New results for all your classes go to the NumSphere_Results tab. Attached work goes to a private folder in your Google Drive.</p>
+<form id="connect"><label>Google Sheet link<input type="url" id="sheet" placeholder="https://docs.google.com/spreadsheets/d/…" required></label>
+<button class="primary">Connect Google Drive</button></form>
+<div class="row"><a id="openSheet" hidden target="_blank" rel="noopener noreferrer">Open results</a><a id="openFolder" hidden target="_blank" rel="noopener noreferrer">Open folder</a><button id="disconnect" hidden>Disconnect</button></div></section>
 <section id="admin" hidden>
 <h2>Register a lecturer &amp; assign a class</h2>
-<p>New lecturers receive a password setup link by email. Use the same email to assign additional classes.</p>
+<p>Give new lecturers their temporary password privately. They must change it on first sign-in. Leave the field blank for an existing account.</p>
 <form id="register">
 <label>Class assignment<select id="existing"><option value="">New class</option></select></label>
 <button type="button" id="useMine">Use my admin email</button>
 <label>Lecturer email<input type="email" required id="lectEmail" autocomplete="off"></label>
-<label>Lecturer display name<input required maxlength="90" id="teacher"></label>
+<label>Temporary password · new accounts only<input id="temporary" type="password" autocomplete="new-password" minlength="12" maxlength="128"></label><label>Lecturer display name<input required maxlength="90" id="teacher"></label>
 <label>Class name<input required maxlength="90" id="group"></label>
 <small>Students will see the display name and class name. An existing class includes access to its previous submissions.</small>
 <button class="primary">Save assignment</button></form></section>
@@ -37,5 +48,5 @@ body{max-width:690px}#message{padding:10px;color:#11554f}input{margin-top:6px}#a
 <section id="inbox"><h2>Submissions</h2><label>Class<select id="classList"></select></label>
 <div class="row"><button id="load" class="primary">Open inbox</button><button id="lock">Close inbox</button></div><div id="rows"></div></section>
 </div>
-<p id="message" role="status"></p><p id="error" class="note" role="alert"></p></main><footer>Developed by :<br><strong>Suhana Ramli</strong><br>Jabatan Matematik, Sains &amp; Komputer<br>Politeknik Port Dickson</footer>
+</div><p id="message" role="status"></p><p id="error" class="note" role="alert"></p></main><footer>Developed by :<br><strong>Suhana Ramli</strong><br>Jabatan Matematik, Sains &amp; Komputer<br>Politeknik Port Dickson</footer>
 <script type="module" src="/staff.mjs"></script></html>

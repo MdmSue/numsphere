@@ -9,3 +9,7 @@
   Referrer-Policy: no-referrer
   X-Frame-Options: DENY
   Content-Security-Policy: default-src 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'; style-src 'self' 'unsafe-inline'; form-action 'self'
+/connect*
+  Cache-Control: private, no-store
+  Referrer-Policy: strict-origin
+  X-Frame-Options: DENY

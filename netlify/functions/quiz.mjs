@@ -1,3 +1,4 @@
+import {exportWork} from '../shared/google.mjs'
 import {classes,allowed} from '../shared/staff.mjs'
 import {getStore} from '@netlify/blobs'
 import {randomUUID,randomBytes,createHmac} from 'node:crypto'
@@ -69,6 +70,15 @@ export async function handle(req,store){
   const row={receipt,time:Date.now(),score:result.score,id:body.id,files:body.files.length}
   const key='inbox/'+r.id+'/'+receipt
   const entry={...row,name:body.name,reg:body.reg,answers:body.answers,files:body.files}
+  const storage=await db.get('google/'+r.owner,{type:'json'})
+  if(storage&&!await db.get(key,{type:'json'})){
+   try{
+    entry.driveFiles=await exportWork(db,storage,r,entry)
+    entry.files=[]
+   }catch{
+    return fail('Google storage could not confirm submission. Keep your PDF, contact your lecturer and retry.',503)
+   }
+  }
   const saved=await db.setJSON(key,entry,{metadata:row,onlyIfNew:true})
   if(!saved.modified){
    const previous=await db.get(key,{type:'json'})
