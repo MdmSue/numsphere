@@ -1,3 +1,4 @@
+import {configure,syncStatus} from './sync.mjs'
 import {googleAction,googleStatus} from './google.mjs'
 import {admin,verifyRequestOrigin} from '@netlify/identity'
 import {randomBytes,randomUUID,createHash} from 'node:crypto'
@@ -114,7 +115,10 @@ export async function staff(req,db){
   return reply({ok:true},200,cookie('',0))
  }
  if(u.temporary)return b.action==='me'?reply({email:u.email,temporary:true,groups:[]}):deny()
+ if(b.action?.startsWith('sync:'))return configure(db,u,b)
  if(b.action==='bookmark'){
+  if(await syncStatus(db,u.id))return deny()
+  await db.delete('setup/'+u.id)
   const link=String(b.link||'').trim()
   const match=link.match(/^https:\/\/docs\.google\.com\/spreadsheets\/(?:u\/\d+\/)?d\/([\w-]{10,160})(?:[/?#]|$)/)
   if(link&&!match)return reply({error:'Enter a Google Sheets link or leave the field blank to remove it.'},400)
@@ -123,13 +127,14 @@ export async function staff(req,db){
   return reply({ok:true})
  }
  if(b.action?.startsWith('google:')){
+  if(b.action!=='google:disconnect')return deny()
   try{return reply(await googleAction(db,u,b))}
   catch(e){return reply({error:e.publicMessage||'Google connection failed. Check permissions and try again.'},400)}
  }
  if(b.action==='me'){
   const groups=roster.filter(r=>u.isAdmin||r.owner===u.id).map(r=>({id:r.id,name:r.name,group:r.group,...(u.isAdmin?{email:r.email}:{} )}))
   if(!u.isAdmin&&!groups.length)return noAssignment()
-  return reply({email:u.email,role:u.isAdmin?'Admin':'Lecturer',groups,bookmark:await db.get('bookmark/'+u.id),storage:await googleStatus(db,u.id)})
+  return reply({email:u.email,role:u.isAdmin?'Admin':'Lecturer',groups,sync:await syncStatus(db,u.id),bookmark:await db.get('bookmark/'+u.id),storage:await googleStatus(db,u.id)})
  }
  if(!u.isAdmin)return deny()
  const row=roster.find(r=>r.id===b.id)

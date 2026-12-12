@@ -30,11 +30,29 @@ body{max-width:690px}#message{padding:10px;color:#11554f}input{margin-top:6px}#a
 <div id="normal">
 <section id="storage"><h2>My results &amp; files</h2>
 <p>Choose a class and open its inbox to download marks as CSV and student working as ZIP. Downloading does not delete the originals.</p>
-<details><summary>My spreadsheet · optional</summary>
-<p>Keep a private shortcut here. Import the CSV manually in Google Sheets or open it in Excel. Saving a link does not grant access or sync records.</p>
+<details id="integration"><summary>Google Sheets &amp; Drive · Apps Script</summary><p id="syncStatus"></p>
+<p>Create a new, unshared Google Sheet in My Drive. Paste its link here. Saving alone only creates a shortcut.</p>
 <form id="bookmark"><label>Google Sheet link<input type="url" id="shortcut" placeholder="https://docs.google.com/spreadsheets/d/…"></label>
 <button class="primary">Save link</button> <a id="visit" target="_blank" rel="noopener noreferrer" hidden>Open sheet ↗</a>
-<small>Clear the field and save to remove the link.</small></form></details>
+<small>Clear the field and save to remove the link.</small></form>
+<div id="pairing">
+<p>Sync new submissions from all your classes to this sheet and a private Drive folder. Netlify keeps marks and submission details.</p>
+<label><input type="checkbox" style="width:auto" id="move"> Remove the Netlify copy of each new attachment after the script verifies the Drive file and results row. Keep this off for your first test.</label>
+<button id="prepare" class="primary">Generate Apps Script</button>
+<div hidden id="generated">
+<p>Private setup code · use within 15 minutes. Never share this code, sheet or folder.</p>
+<textarea style="width:100%;box-sizing:border-box" rows="5" id="scriptCode" readonly aria-label="Private Apps Script"></textarea>
+<button id="copyCode">Copy script</button>
+<ol><li>Open your sheet in a desktop browser. On a tablet, request Desktop site.</li>
+<li>Choose Extensions → Apps Script. Replace all of Code.gs with the copied script and save.</li>
+<li>Select setupNumSphere → Run. Review and approve permissions with the sheet owner account. No deployment is needed.</li>
+<li>Return here and check the connection. Verify a test submission in NumSphere_Results and Drive.</li></ol>
+</div></div>
+<div hidden id="paired"><a id="driveFolder" target="_blank" rel="noopener noreferrer">Open Drive folder ↗</a>
+<button id="stopSync">Disconnect sync</button></div>
+<button id="checkSync">Check connection</button>
+<p id="syncNote" role="status"></p>
+</details>
 <div id="legacy" hidden><h3>Google connection</h3>
 <p id="storeState"></p><p>Use a private spreadsheet you own. New results for all your classes go to the NumSphere_Results tab. Attached work goes to a private folder in your Google Drive.</p>
 <form id="connect"><label>Google Sheet link<input type="url" id="sheet" placeholder="https://docs.google.com/spreadsheets/d/…" required></label>

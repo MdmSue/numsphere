@@ -90,11 +90,16 @@ export async function handle(req,store){
     return fail('Google storage could not confirm submission. Keep your PDF, contact your lecturer and retry.',503)
    }
   }
+  const sync=await db.get('sync/'+r.owner,{type:'json'})
+  if(sync&&!storage){entry.syncOwner=r.owner;entry.syncSheet=sync.sheet;entry.move=sync.move}
   const saved=await db.setJSON(key,entry,{metadata:row,onlyIfNew:true})
+  let queued=entry
   if(!saved.modified){
    const previous=await db.get(key,{type:'json'})
+   queued=previous
    if(!previous||JSON.stringify(previous.answers)!==JSON.stringify(body.answers))return fail('Already submitted. Check with your lecturer.',409)
   }
+  if(queued.syncOwner===r.owner&&!queued.synced)await db.set('pending/'+r.owner+'/'+r.id+'/'+receipt,'1')
  }
  await db.set('accepted/quiz/'+student,'1')
  return json({...result,receipt})

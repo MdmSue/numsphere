@@ -1,0 +1,111 @@
+// NumSphere · paste in a NEW private spreadsheet under Extensions > Apps Script.
+// Run setupNumSphere once. No web app deployment is needed.
+const NS_OWNER = '__OWNER__';
+const NS_SHEET = '__SHEET__';
+const NS_ONCE = '__ONCE__';
+const NS_HEADERS = ['Receipt','Submitted (UTC)','Class','Assessment','Student','Registration','Q1','Q2','Q3','Score','Maximum','File 1','File 2','File 3','File 4'];
+
+function nsCall_(settings,action,extra) {
+  const payload = Object.assign({id:NS_OWNER,sheet:NS_SHEET,folder:settings.folder,token:settings.token,action:action},extra || {});
+  const response = UrlFetchApp.fetch('https://numsphere.netlify.app/.netlify/functions/sync',{
+    method:'post',contentType:'application/json',payload:JSON.stringify(payload),
+    followRedirects:false,muteHttpExceptions:true
+  });
+  if(response.getResponseCode()!==200)throw Error('NumSphere sync failed ('+response.getResponseCode()+'). Check the connection in Admin / Lecturer.');
+  return JSON.parse(response.getContentText());
+}
+function nsPrivate_(file) {
+  if(file.isTrashed() || file.getSharingAccess()!==DriveApp.Access.PRIVATE ||
+     file.getEditors().some(u=>u.getEmail()!==Session.getEffectiveUser().getEmail()) || file.getViewers().length ||
+     !file.getOwner() || file.getOwner().getEmail()!==Session.getEffectiveUser().getEmail())
+    throw Error('Use an unshared file or folder you own in My Drive.');
+}
+function nsTab_(book,create) {
+  let tab=book.getSheetByName('NumSphere_Results');
+  if(!tab && create)tab=book.insertSheet('NumSphere_Results');
+  if(!tab)throw Error('Results tab missing.');
+  if(!tab.getLastRow() && create) {
+    tab.appendRow(NS_HEADERS);
+    tab.setFrozenRows(1);
+    tab.getRange('A1:O1').setBackground('#10396d').setFontColor('#ffffff').setFontWeight('bold');
+  }
+  if(JSON.stringify(tab.getRange('A1:O1').getValues()[0])!==JSON.stringify(NS_HEADERS))
+    throw Error('Use a new sheet or restore the NumSphere_Results header.');
+  return tab;
+}
+function setupNumSphere() {
+  const book=SpreadsheetApp.getActiveSpreadsheet();
+  if(!book || book.getId()!==NS_SHEET)throw Error('Open Apps Script from the sheet you linked in NumSphere.');
+  nsPrivate_(DriveApp.getFileById(NS_SHEET));
+  nsTab_(book,true);
+  const props=PropertiesService.getUserProperties();
+  const old=JSON.parse(props.getProperty('NS_SETTINGS')||'null');
+  let settings=old;
+  if(!old || old.tag!==NS_ONCE.slice(-16) || old.owner!==NS_OWNER) {
+    const folder=old && old.owner===NS_OWNER?DriveApp.getFolderById(old.folder):DriveApp.createFolder('NumSphere DBM30243 · '+book.getName());
+    nsPrivate_(folder);
+    settings={folder:folder.getId(),token:NS_ONCE,owner:NS_OWNER,tag:NS_ONCE.slice(-16)};
+    settings.token=nsCall_(settings,'pair').token;
+    props.setProperty('NS_SETTINGS',JSON.stringify(settings));
+  }
+  const triggers=ScriptApp.getProjectTriggers().filter(t=>t.getHandlerFunction()==='syncNumSphere');
+  if(!triggers.length)ScriptApp.newTrigger('syncNumSphere').timeBased().everyMinutes(5).create();
+  syncNumSphere();
+}
+function nsDigest_(blob) {
+  return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,blob.getBytes()).map(n=>('0'+((n+256)%256).toString(16)).slice(-2)).join('');
+}
+function nsFile_(folder,row,f,i) {
+  const name=row.id+'-'+row.receipt+'-'+(i+1)+'.'+f.ext;
+  const previous=folder.getFilesByName(name);
+  const mime={pdf:'application/pdf',png:'image/png',jpg:'image/jpeg'}[f.ext];
+  if(!mime)throw Error('Unexpected attachment type.');
+  const saved=previous.hasNext()?previous.next():folder.createFile(Utilities.newBlob(Utilities.base64Decode(f.data),mime,name));
+  nsPrivate_(saved);
+  const hash=nsDigest_(saved.getBlob());
+  if(hash!==f.hash)throw Error('File verification failed. Keep the Netlify copy.');
+  return {hash:hash,id:saved.getId()};
+}
+function nsSafe_(text) {
+  return /^[\s]*[=+@-]/.test(String(text))?"'"+text:String(text);
+}
+function syncNumSphere() {
+  const lock=LockService.getScriptLock();
+  if(!lock.tryLock(1000))return;
+  try{
+    const started=Date.now();
+    const settings=JSON.parse(PropertiesService.getUserProperties().getProperty('NS_SETTINGS')||'null');
+    if(!settings || settings.owner!==NS_OWNER)throw Error('Run setupNumSphere first.');
+    const items=nsCall_(settings,'list').items;
+    if(!items.length)return;
+    nsPrivate_(DriveApp.getFileById(NS_SHEET));
+    const folder=DriveApp.getFolderById(settings.folder);
+    nsPrivate_(folder);
+    const tab=nsTab_(SpreadsheetApp.openById(NS_SHEET),false);
+    let errors=0;
+    for(const item of items){
+      if(Date.now()-started>210000)break;
+      try{
+        const row=nsCall_(settings,'get',{item:item});
+        if(row.skip)continue;
+        const files=row.files.map((f,i)=>nsFile_(folder,row,f,i));
+        const links=files.map(f=>'https://drive.google.com/open?id='+f.id);
+        const find=()=>tab.getRange(1,1,tab.getLastRow(),1).createTextFinder(row.receipt).matchEntireCell(true).findNext();
+        if(!find()){
+          tab.appendRow([row.receipt,row.time,nsSafe_(row.group),row.assessment,nsSafe_(row.name),"'"+row.reg,...row.answers,row.score,10,...links]);
+          SpreadsheetApp.flush();
+        }
+        const found=find();
+        if(!found)throw Error('Missing row.');
+        const values=tab.getRange(found.getRow(),1,1,15).getValues()[0];
+        if(Number(values[9])!==row.score || links.some((link,i)=>values[11+i]!==link))throw Error('Check receipt.');
+        nsCall_(settings,'confirm',{item:item,files:files});
+      }catch(err){errors++}
+    }
+    if(errors)throw Error('Some submissions could not be verified. They remain queued for retry.');
+  }finally{lock.releaseLock()}
+}
+function stopNumSphere() {
+  ScriptApp.getProjectTriggers().filter(t=>t.getHandlerFunction()==='syncNumSphere').forEach(t=>ScriptApp.deleteTrigger(t));
+  PropertiesService.getUserProperties().deleteProperty('NS_SETTINGS');
+}

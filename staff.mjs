@@ -125,6 +125,7 @@ if(location.hash)history.replaceState(null,'',location.pathname)
 let expiry
 function note(text=''){$('message').textContent=text}
 function signIn(form='login'){
+ clearScript();$('integration').open=false;$('move').checked=false
  clearTimeout(expiry)
  lock();note()
  $('workspace').hidden=true;$('auth').hidden=false
@@ -152,7 +153,7 @@ async function dashboard(){
  clearTimeout(expiry)
  expiry=setTimeout(()=>{signIn();note('Session ended. Sign in again.')},3600000)
  if(user.temporary)return
- showLink(user.bookmark)
+ renderSync(user)
  const storage=user.storage
  $('legacy').hidden=!storage.sheet
  $('storeState').textContent=storage.sheet?'Connected · '+storage.title:storage.ready?'Paste your link, then select the same sheet in Google.':'Google connection awaits project setup. Current submissions use Netlify storage.'
@@ -213,6 +214,58 @@ submit('change',async()=>{
  if($('nextPass').value!==$('again').value)return message('Passwords must match.')
  await api({action:'changePassword',current:$('current').value,password:$('nextPass').value})
  signIn();note('Password changed. Sign in with the new password.')
+})
+function clearScript(){
+ $('generated').hidden=true
+ $('scriptCode').value=''
+ $('syncNote').textContent=''
+}
+window.addEventListener('pagehide',clearScript)
+function renderSync(user){
+ clearScript()
+ const s=user.sync
+ showLink(s?.sheet||user.bookmark)
+ $('shortcut').disabled=$('bookmark').querySelector('button').hidden=!!s
+ $('bookmark').querySelector('small').hidden=!!s
+ $('paired').hidden=!s
+ $('pairing').hidden=!!s
+ $('driveFolder').href=s?'https://drive.google.com/drive/folders/'+s.folder:''
+ $('syncStatus').textContent=s?'Connected · '+(s.move?'Move verified attachments':'Keep both copies')+' · Last poll: '+(s.last?new Date(s.last).toLocaleString():'waiting')+'. Check your sheet for completed transfers.':'Optional · Sync off'
+}
+function syncButton(id,fn){
+ $(id).onclick=async()=>{
+  $(id).disabled=true
+  try{await fn()}catch(e){$('syncNote').textContent=e.message}
+  finally{$(id).disabled=false}
+ }
+}
+syncButton('prepare',async()=>{
+ clearScript()
+ const response=await fetch('/NumSphere.gs.txt',{cache:'no-store'})
+ const template=await response.text()
+ if(!response.ok||!template.includes('function setupNumSphere()'))throw Error('Script unavailable. Reload and retry.')
+ const link=$('shortcut').value.trim()
+ if(!link)throw Error('Enter your private Google Sheet link.')
+ await api({action:'bookmark',link})
+ const setup=await api({action:'sync:prepare',move:$('move').checked})
+ if($('workspace').hidden)return
+ showLink(setup.sheet)
+ $('scriptCode').value=template.replace('__OWNER__',setup.id).replace('__SHEET__',setup.sheet).replace('__ONCE__',setup.secret)
+ $('generated').hidden=false
+ $('syncNote').textContent='Regenerate the script if you change the link or storage option.'
+})
+$('shortcut').oninput=$('move').onchange=clearScript
+syncButton('copyCode',async()=>{
+ try{await navigator.clipboard.writeText($('scriptCode').value);$('syncNote').textContent='Copied. Paste into Code.gs.'}
+ catch{$('scriptCode').select();$('syncNote').textContent='Select Copy on your device.'}
+})
+syncButton('checkSync',async()=>renderSync(await api({action:'me'})))
+syncButton('stopSync',async()=>{
+ if(!confirm('Stop new transfers? Existing records and files will remain.'))return
+ await api({action:'sync:stop'})
+ renderSync(await api({action:'me'}))
+ $('move').checked=false
+ $('syncNote').textContent='Disconnected. Run stopNumSphere in Apps Script to remove its timer.'
 })
 function showLink(id){
  $('visit').hidden=!id
