@@ -1,17 +1,12 @@
 import {classes,allowed} from '../shared/staff.mjs'
 import {getStore} from '@netlify/blobs'
-import {randomUUID,randomBytes,createHmac,timingSafeEqual} from 'node:crypto'
+import {randomUUID,randomBytes,createHmac} from 'node:crypto'
 import {grade} from '../../lib/mark.mjs'
 import {papers} from '../../lib/papers.mjs'
 
 const json=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}})
 const fail=(msg,status=400)=>json({error:msg},status)
 const valid=(s,max)=>typeof s==='string'&&s.trim()&&s.length<=max
-function same(a,b){
- if(!valid(a,200)||!valid(b,200))return false
- const x=Buffer.from(a),y=Buffer.from(b)
- return x.length===y.length&&timingSafeEqual(x,y)
-}
 function checkFiles(files){
  if(!Array.isArray(files)||files.length>4)return false
  let total=0
@@ -25,8 +20,14 @@ function checkFiles(files){
 }
 export async function handle(req,store){
  const db=store()
- const roster=(await classes(db)).filter(r=>!r.disabled)
- if(req.method==='GET')return json(roster.map(({id,name,group})=>({id,name,group})))
+ const roster=(await classes(db)).filter(r=>!r.disabled&&r.owner)
+ if(req.method==='GET'){
+  const lecturers=new Map()
+  return json(roster.map(({id,name,group,owner})=>{
+   if(!lecturers.has(owner))lecturers.set(owner,id)
+   return {id,name,group,lecturer:lecturers.get(owner)}
+  }))
+ }
  if(req.method!=='POST'||!req.headers.get('content-type')?.startsWith('application/json'))return fail('Invalid request',400)
  const body=await req.json()
  const r=roster.find(x=>x.id===body.classId)
@@ -50,7 +51,7 @@ export async function handle(req,store){
  const result=grade(body.id,body.answers)
  const registered=body.classId!==''
  if(registered){
-  if(!r||!same(body.code,r.code))return fail('Check your class and class code.',403)
+  if(!r)return fail('This class is no longer available. Please select an active class.',403)
   if(!valid(body.name,90)||!valid(body.reg,40)||!/^[a-zA-Z0-9 -]+$/.test(body.reg))return fail('Check your name and registration number.')
  }else if(body.files.length||!valid(body.guest,64))return fail('Uploads require a registered class.',403)
  let salt=await db.get('activity-key')

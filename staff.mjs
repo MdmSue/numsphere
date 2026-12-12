@@ -102,9 +102,8 @@ async function dashboard(){
   }
   if(admin)item(card,'small',r.email)
   $('classList').add(new Option(label,r.id))
-  item(card,'p','Class code: '+r.code)
   if(admin)item(card,'button','Remove access',async()=>{
-   if(!confirm('Remove access to '+label+'? The class code will be disabled. Existing submissions will be retained.'))return
+   if(!confirm('Remove access to '+label+'? The class will stop accepting submissions. Existing submissions will be retained.'))return
    try{await api({action:'unlink',id:r.id});await dashboard()}catch(e){message(e.message)}
   })
  }

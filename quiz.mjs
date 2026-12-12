@@ -24,11 +24,13 @@ async function api(body){
 async function directory(){
  try{
   roster=await api()
-  for(const r of roster){
-   const select=$('group')
-   select.add(new Option(r.name+' · '+r.group,r.id))
+  const teachers=[...new Map(roster.map(r=>[r.lecturer,r])).values()]
+  for(const r of teachers.sort((a,b)=>a.name.localeCompare(b.name))){
+   const duplicate=teachers.some(t=>t!==r&&t.name===r.name)
+   const groups=roster.filter(c=>c.lecturer===r.lecturer).map(c=>c.group)
+   $('lecturer').add(new Option(r.name+(duplicate?' · '+groups.join(', '):''),r.lecturer))
   }
-  $('availability').textContent=roster.length?'Select your registered class to send files.':'No registered classes yet. Independent practice and PDF downloads are available.'
+  $('availability').textContent=roster.length?'Choose your lecturer to submit answers and working.':'No registered classes yet. Independent practice and PDF downloads are available.'
 
  }catch{
   $('availability').textContent='Class directory unavailable. Independent practice is available.'
@@ -45,12 +47,14 @@ function tick(){
 }
 function start(resume){
  message()
- const classId=$('group').value
+ const lecturer=$('lecturer').value
+ const classId=lecturer?$('group').value:''
+ if(lecturer&&!roster.some(r=>r.lecturer===lecturer&&r.id===classId))return message('Please choose your class.')
  profile={classId}
  if(classId){
-  Object.assign(profile,{name:$('student').value.trim(),reg:$('reg').value.trim(),code:$('code').value.trim()})
-  if(!profile.name||!profile.code||!profile.reg||!/^[a-zA-Z0-9 -]+$/.test(profile.reg))return message('Enter your name, registration number and class code.')
-  $('destination').textContent='Send to '+$('group').selectedOptions[0].text
+  Object.assign(profile,{name:$('student').value.trim(),reg:$('reg').value.trim()})
+  if(!profile.name||!profile.reg||!/^[a-zA-Z0-9 -]+$/.test(profile.reg))return message('Enter your name and registration number.')
+  $('destination').textContent='Send to '+$('lecturer').selectedOptions[0].text+' · '+$('group').selectedOptions[0].text
  }else{
   let guest=crypto.randomUUID()
   try{guest=localStorage.getItem('numsphere.guest')||guest;localStorage.setItem('numsphere.guest',guest)}catch{}
@@ -220,7 +224,16 @@ $('submit').onclick=async()=>{
  }catch(error){message(error.message||'Submission failed. Please retry.')}
  finally{$('quiz').inert=false}
 }
-$('group').onchange=()=>{$('identity').hidden=!$('group').value}
+$('lecturer').onchange=()=>{
+ message()
+ const lecturer=$('lecturer').value
+ $('identity').hidden=!lecturer
+ const groups=roster.filter(r=>r.lecturer===lecturer)
+ $('group').replaceChildren()
+ if(groups.length>1)$('group').add(new Option('Choose your class',''))
+ for(const r of groups)$('group').add(new Option(r.group,r.id))
+ $('group').disabled=groups.length===1
+}
 $('begin').onclick=()=>start(false)
 $('resume').onclick=()=>start(true)
 $('prev').onclick=()=>render(index-1)

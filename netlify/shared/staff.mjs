@@ -14,9 +14,9 @@ export function sameSite(req){
 }
 export async function classes(db){
  const records=new Map()
- for(const {id,name,group,code} of JSON.parse(process.env.NUMSPHERE_LECTURERS||'[]')){
-  if(!validId(id)||typeof code!=='string'||code.length<8)throw Error('Invalid directory')
-  records.set(id,{id,name,group,code})
+ for(const {id,name,group} of JSON.parse(process.env.NUMSPHERE_LECTURERS||'[]')){
+  if(!validId(id))throw Error('Invalid directory')
+  records.set(id,{id,name,group})
  }
  const {blobs}=await db.list({prefix:'classes/'})
  for(const r of await Promise.all(blobs.map(b=>read(db,b.key))))if(r)records.set(r.id,r)
@@ -98,14 +98,14 @@ export async function staff(req,db){
  }
  if(!u)return reply({error:'Session unavailable. Allow cookies for this site and sign in again.'},403)
  if(b.action==='me'){
-  const groups=roster.filter(r=>u.isAdmin||r.owner===u.id).map(r=>({id:r.id,name:r.name,group:r.group,code:r.code,...(u.isAdmin?{email:r.email}:{} )}))
+  const groups=roster.filter(r=>u.isAdmin||r.owner===u.id).map(r=>({id:r.id,name:r.name,group:r.group,...(u.isAdmin?{email:r.email}:{} )}))
   if(!u.isAdmin&&!groups.length)return noAssignment()
   return reply({email:u.email,role:u.isAdmin?'Admin':'Lecturer',groups})
  }
  if(!u.isAdmin)return deny()
  const row=roster.find(r=>r.id===b.id)
  if(b.action==='unlink'&&row){
-  await db.setJSON('classes/'+row.id,{id:row.id,name:row.name,group:row.group,code:randomBytes(8).toString('hex'),disabled:true})
+  await db.setJSON('classes/'+row.id,{id:row.id,name:row.name,group:row.group,disabled:true})
   return reply({ok:true})
  }
  if(b.action!=='assign'||!emailOk(email)||!['name','group'].every(k=>typeof b[k]==='string'&&b[k].trim()&&b[k].length<=90))return deny()
@@ -116,7 +116,7 @@ export async function staff(req,db){
  if(!account)account=await admin.createUser({email,password:randomBytes(36).toString('hex')})
  if(!account.id||(!self&&account.roles?.includes('admin')))return reply({error:'Another admin must assign their own classes.'},400)
  const id=row?.id||randomUUID()
- await db.setJSON('classes/'+id,{id,group:b.group.trim(),name:b.name.trim(),owner:account.id,email,code:randomBytes(8).toString('hex')})
+ await db.setJSON('classes/'+id,{id,group:b.group.trim(),name:b.name.trim(),owner:account.id,email})
  let sent=false
  if(created)sent=!!await identity('/recover',{email}).catch(()=>null)
  return reply({created,sent})
