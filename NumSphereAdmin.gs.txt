@@ -17,7 +17,7 @@ function admin_(){
 function setupKey(){
  const book=admin_()
  if(!props().getProperty('secret'))props().setProperties({book:book.getId(),secret:Utilities.getUuid()+Utilities.getUuid()})
- SpreadsheetApp.getUi().alert('Salin nilai ini ke Netlify → Environment variables → NUMSPHERE_REGISTRY_KEY. Simpan sebagai rahsia dan deploy semula.\n\n'+props().getProperty('secret'))
+ SpreadsheetApp.getUi().alert('Salin nilai ini ke Netlify → Environment variables → NUMSPHERE_REGISTRY. Simpan sebagai rahsia dan deploy semula.\n\n'+props().getProperty('secret'))
 }
 function call_(action,extra){
  const key=props().getProperty('secret')

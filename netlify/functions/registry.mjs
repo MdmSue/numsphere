@@ -6,7 +6,7 @@ const reply=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Contro
 const deny=()=>reply({error:'Access denied'},403)
 const uuid=x=>typeof x==='string'&&/^[a-f0-9-]{36}$/.test(x)
 const label=x=>typeof x==='string'&&x.trim()&&x.length<=100
-export async function registry(req,db,key){
+export async function registry(req,db,key=process.env.NUMSPHERE_REGISTRY?.trim()||process.env.NUMSPHERE_REGISTRY_KEY?.trim()){
  if(req.method!=='POST'||!key||key.length<32||!req.headers.get('content-type')?.startsWith('application/json'))return deny()
  const token=Buffer.from(req.headers.get('authorization')||'')
  const expected=Buffer.from('Bearer '+key)
@@ -38,6 +38,6 @@ export async function registry(req,db,key){
  return deliver(db,b,entry,path,queue,receipt,entry.group,{sheet:b.route,move:false})
 }
 export default async req=>{
- try{return await registry(req,getStore({name:'numsphere-dbm30243-activity',consistency:'strong'}),process.env.NUMSPHERE_REGISTRY_KEY)}
+ try{return await registry(req,getStore({name:'numsphere-dbm30243-activity',consistency:'strong'}))}
  catch{return reply({error:'Registry unavailable'},503)}
 }

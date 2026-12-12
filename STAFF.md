@@ -7,7 +7,7 @@ Gunakan Google Sheets dalam pelayar komputer. Pada tablet, cuba Desktop site. Ap
 1. Cipta **Google Sheet kosong dan peribadi** bernama NumSphere Admin. Jangan gunakan fail MathSphere atau helaian keputusan. Jangan kongsi fail admin atau projek skrip dengan orang lain.
 2. Buka [skrip NumSphere](https://raw.githubusercontent.com/MdmSue/numsphere/main/NumSphereAdmin.gs.txt). Salin semua teks. Dalam helaian baharu pilih Extensions → Apps Script. Gantikan kandungan Code.gs, simpan dan muat semula helaian. Tiada Deploy dalam Apps Script.
 3. Pilih NumSphere → 1. Kunci Netlify. Semak dan benarkan akses yang diperlukan. Salin kunci yang dipaparkan. Jangan hantar kepada orang lain atau simpan dalam sel.
-4. Dalam Netlify → projek numsphere → Environment variables → Add a variable, pilih Add a single variable. Isikan nama `NUMSPHERE_REGISTRY_KEY` dan tampal kunci sebagai nilai rahsia bagi Functions dalam Production. Simpan. Di Deploys pilih Trigger deploy → Deploy site. Tunggu Published.
+4. Dalam Netlify → projek numsphere → Environment variables → Add a variable, pilih Add a single variable. Isikan nama `NUMSPHERE_REGISTRY` dan tampal kunci sebagai nilai rahsia bagi Functions dalam Production. Simpan. Di Deploys pilih Trigger deploy → Deploy site. Tunggu Published.
 5. Sediakan senarai semua kelas dahulu. **Simpanan pertama yang berjaya menggantikan senarai pilihan lama untuk pelajar.** Rekod lama tidak dipadam atau diimport. Lakukan peralihan di luar waktu kuiz. Simpan pautan lama yang diperlukan sebelum peralihan.
 
 ## Pendaftaran
