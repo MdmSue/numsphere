@@ -5,6 +5,7 @@ const digest=value=>createHash('sha256').update(value).digest('hex')
 const name='__Host-numsphere'
 const cookie=(v,age)=>name+'='+v+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age='+age
 const reply=(data,status=200,session)=>Response.json(data,{status,headers:{'Cache-Control':'private, no-store',...(session?{'Set-Cookie':session}:{})}})
+const noAssignment=()=>reply({error:'Sign-in verified. No staff access assigned. Check the admin role in Netlify Identity or ask your administrator to assign a class.'},403)
 const deny=()=>reply({error:'Access denied. Sign in with an authorised account.'},403)
 const read=(db,key)=>db.get(key,{type:'json'})
 const emailOk=s=>typeof s==='string'&&s.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s)
@@ -28,6 +29,8 @@ async function identity(path,body,token){
   method:body===undefined?'GET':token?'PUT':'POST',redirect:'error',
   headers:{'Content-Type':form?'application/x-www-form-urlencoded':'application/json',...(token?{Authorization:'Bearer '+token}:{})},
   body:form?body:JSON.stringify(body),signal:AbortSignal.timeout(10000)})
+ if(res.status===429)throw new Error('rate limited')
+ if(res.status>=500)throw new Error('Identity unavailable')
  if(!res.ok)return null
  return res.json().catch(()=>({}))
 }
@@ -54,7 +57,7 @@ async function findUser(email){
  }
 }
 export async function staff(req,db){
- if(req.method!=='POST'||!sameSite(req)||!req.headers.get('content-type')?.startsWith('application/json'))return deny()
+ if(req.method!=='POST'||!sameSite(req)||!req.headers.get('content-type')?.startsWith('application/json'))return reply({error:'Open the staff page directly in your browser and try again.'},403)
  const b=await req.json()
  const email=String(b.email||'').trim().toLowerCase()
  const password=typeof b.password==='string'?b.password:''
@@ -77,11 +80,12 @@ export async function staff(req,db){
  if(b.action==='login'){
   if(!emailOk(email)||!password||password.length>256)return deny()
   const result=await identity('/token',new URLSearchParams({grant_type:'password',username:email,password}))
-  if(!result?.access_token)return deny()
+  if(!result?.access_token)return reply({error:'Sign-in failed. Check your NumSphere email and password, or use Forgot password.'},401)
   const account=await identity('/user',undefined,result.access_token)
-  if(!account?.id)return deny()
+  if(!account?.id)return reply({error:'Netlify could not verify this session. Please try again.'},503)
   const u=await admin.getUser(account.id)
-  if(!u.confirmedAt||!u.email||(!u.roles?.includes('admin')&&!roster.some(r=>r.owner===u.id&&!r.disabled)))return deny()
+  if(!u.confirmedAt||!u.email)return reply({error:'Confirm your email using the Netlify invitation before signing in.'},403)
+  if(!u.roles?.includes('admin')&&!roster.some(r=>r.owner===u.id&&!r.disabled))return noAssignment()
   const token=randomBytes(32).toString('hex')
   const version=await db.get('version/'+u.id)
   await db.setJSON('sessions/'+digest(token),{id:u.id,email:u.email,version,until:Date.now()+3600000})
@@ -92,10 +96,10 @@ export async function staff(req,db){
   if(u)await db.delete(u.key)
   return reply({ok:true},200,cookie('',0))
  }
- if(!u)return deny()
+ if(!u)return reply({error:'Session unavailable. Allow cookies for this site and sign in again.'},403)
  if(b.action==='me'){
   const groups=roster.filter(r=>u.isAdmin||r.owner===u.id).map(r=>({id:r.id,name:r.name,group:r.group,code:r.code,...(u.isAdmin?{email:r.email}:{} )}))
-  if(!u.isAdmin&&!groups.length)return deny()
+  if(!u.isAdmin&&!groups.length)return noAssignment()
   return reply({email:u.email,role:u.isAdmin?'Admin':'Lecturer',groups})
  }
  if(!u.isAdmin)return deny()
