@@ -1,0 +1,153 @@
+import {title,options} from './lib/papers.mjs'
+const $=id=>document.getElementById(id),letters='ABCD'
+const endpoint='/.netlify/functions/staff'
+function message(text=''){$('error').textContent=text}
+function item(parent,tag,text,handler){
+ const el=document.createElement(tag)
+ el.textContent=text
+ if(handler)el.onclick=handler
+ parent.append(el)
+ return el
+}
+async function api(body){
+ const res=await fetch(endpoint,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'})
+ if(!res.headers.get('content-type')?.includes('application/json'))throw Error('Service unavailable. Download a PDF or retry later.')
+ const data=await res.json()
+ if(!res.ok){if(res.status===403&&!$('workspace').hidden)signIn();throw Error(data.error||'Please retry.')}
+ return data
+}
+function download(blob,name){
+ const a=document.createElement('a')
+ a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove()
+ setTimeout(()=>URL.revokeObjectURL(a.href),60000)
+}
+let session=0
+function lock(){
+ session++;$('rows').replaceChildren();message()
+}
+$('lock').onclick=$('classList').onchange=lock
+$('load').onclick=async()=>{
+ const auth={classId:$('classList').value}
+ lock()
+ const token=session
+ try{
+  const rows=await submissions({...auth,action:'list'})
+  if(token!==session)return
+  item($('rows'),'h3',rows.length+' submissions')
+  for(const row of rows){
+   const box=item($('rows'),'article','')
+   item(box,'strong',title(row.id)+' · '+row.score+'/10')
+   item(box,'small',new Date(row.time).toLocaleString()+' · '+row.files+' files')
+   const open=item(box,'button','View submission',async()=>{
+    try{
+     const data=await submissions({...auth,action:'read',receipt:row.receipt})
+     if(token!==session)return
+     open.remove()
+     item(box,'p',data.name+' · '+data.reg)
+     data.answers.forEach((n,i)=>item(box,'div','Q'+(i+1)+' · '+letters[n]+' · '+options(row.id,i)[n]))
+     data.files.forEach((file,i)=>item(box,'button','Download '+(i+1)+' · '+file.ext.toUpperCase(),()=>{
+      const bytes=Uint8Array.from(atob(file.data),c=>c.charCodeAt(0))
+      download(new Blob([bytes],{type:'application/octet-stream'}),'NumSphere-'+row.receipt+'-'+(i+1)+'.'+file.ext)
+     }))
+    }catch(e){message(e.message)}
+   })
+  }
+ }catch(e){message(e.message)}
+}
+async function submissions(data){
+ const res=await fetch('/.netlify/functions/quiz',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
+ if(res.status===403){signIn();throw Error('Access denied. Sign in again.')}
+ if(!res.ok)throw Error('Cannot load submissions. Please retry.')
+ return res.json()
+}
+const hash=new URLSearchParams(location.hash.slice(1))
+const action=hash.has('invite_token')?'invite':'reset'
+let token=hash.get('invite_token')||hash.get('recovery_token')
+if(location.hash)history.replaceState(null,'',location.pathname)
+let expiry
+function note(text=''){$('message').textContent=text}
+function signIn(form='login'){
+ clearTimeout(expiry)
+ lock();note()
+ $('workspace').hidden=true;$('auth').hidden=false
+ for(const id of ['login','reset','recovery'])$(id).hidden=id!==form
+ for(const id of ['assigned','rows','classList','existing','who'])$(id).replaceChildren()
+ for(const form of document.forms)form.reset()
+}
+function submit(id,fn){
+ $(id).onsubmit=async event=>{
+  event.preventDefault()
+  const button=$(id).querySelector('button')
+  button.disabled=true;message();note()
+  try{await fn()}catch(e){message(e.message)}
+  finally{button.disabled=false}
+ }
+}
+async function dashboard(){
+ const user=await api({action:'me'})
+ const admin=user.role==='Admin'
+ lock()
+ $('auth').hidden=true;$('workspace').hidden=false;$('admin').hidden=!admin
+ $('who').textContent=user.role+' · '+user.email
+ $('assigned').replaceChildren();$('classList').replaceChildren()
+ $('existing').replaceChildren(new Option('New class',''))
+ for(const r of user.groups){
+  const label=r.name+' · '+r.group
+  const card=item($('assigned'),'article','')
+  item(card,'b',label)
+  if(admin&&!r.email){
+   item(card,'small','Unassigned · select this class above to assign a lecturer.')
+   $('existing').add(new Option(label,r.id))
+   continue
+  }
+  if(admin)item(card,'small',r.email)
+  $('classList').add(new Option(label,r.id))
+  item(card,'p','Class code: '+r.code)
+  if(admin)item(card,'button','Remove access',async()=>{
+   if(!confirm('Remove access to '+label+'? The class code will be disabled. Existing submissions will be retained.'))return
+   try{await api({action:'unlink',id:r.id});await dashboard()}catch(e){message(e.message)}
+  })
+ }
+ $('existing').onchange=()=>{
+  const r=user.groups.find(r=>r.id===$('existing').value)
+  $('teacher').value=r?.name||'';$('group').value=r?.group||''
+ }
+ $('inbox').hidden=!$('classList').options.length
+ if(!user.groups.length)item($('assigned'),'p','No assigned classes.')
+ clearTimeout(expiry)
+ expiry=setTimeout(()=>{signIn();note('Session ended. Sign in again.')},3600000)
+}
+submit('login',async()=>{
+ const password=$('password').value;$('password').value=''
+ await api({action:'login',email:$('email').value,password})
+ await dashboard()
+})
+$('forgot').onclick=()=>{
+ const address=$('email').value
+ signIn('recovery');$('address').value=address
+}
+$('cancel').onclick=()=>signIn()
+submit('recovery',async()=>{
+ await api({action:'forgot',email:$('address').value})
+ signIn();note('If this address is registered, check your inbox and spam folder for the reset link.')
+})
+submit('reset',async()=>{
+ if($('newPass').value!==$('repeat').value)return message('Passwords must match.')
+ await api({action,token,password:$('newPass').value})
+ token=null;signIn();note('Password saved. Sign in with your new password.')
+})
+submit('register',async()=>{
+ const result=await api({action:'assign',email:$('lectEmail').value,name:$('teacher').value,group:$('group').value,id:$('existing').value})
+ $('register').reset()
+ await dashboard()
+ note(result.created?(result.sent?'Class assigned. Check the lecturer’s inbox for a setup link.':'Class assigned. Ask the lecturer to use Forgot password. This email could not be sent.'):'Class assigned to the existing account.')
+})
+$('logout').onclick=async()=>{
+ signIn()
+ try{await api({action:'logout'});note('Signed out.')}
+ catch{message('Sign out could not be confirmed. Retry or clear site data before sharing this device.')}
+}
+addEventListener('pagehide',()=>signIn())
+addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
+if(token)signIn('reset')
+else dashboard().catch(()=>signIn())

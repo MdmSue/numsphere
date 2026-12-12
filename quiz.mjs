@@ -1,7 +1,7 @@
 import {papers,marks,title,options} from './lib/papers.mjs'
 const $=id=>document.getElementById(id)
 const params=new URLSearchParams(location.search)
-const id=params.get('set'),inbox=params.has('inbox')
+const id=params.get('set')
 const endpoint='/.netlify/functions/quiz'
 const letters='ABCD',key='numsphere.practice.v1.'+id
 let state,index=0,timer,roster=[],profile,pen='pen',stroke,pointer
@@ -25,14 +25,14 @@ async function directory(){
  try{
   roster=await api()
   for(const r of roster){
-   const select=inbox?$('classList'):$('group')
+   const select=$('group')
    select.add(new Option(r.name+' · '+r.group,r.id))
   }
   $('availability').textContent=roster.length?'Select your registered class to send files.':'No registered classes yet. Independent practice and PDF downloads are available.'
-  if(inbox&&!roster.length)message('No registered classes yet.')
+
  }catch{
   $('availability').textContent='Class directory unavailable. Independent practice is available.'
-  if(inbox)message('Class directory unavailable.')
+
  }
 }
 function save(){
@@ -226,69 +226,9 @@ $('resume').onclick=()=>start(true)
 $('prev').onclick=()=>render(index-1)
 $('next').onclick=()=>index===2?review():render(index+1)
 $('edit').onclick=()=>render(0)
-let session=0
-function lock(){
- resetConfig();session++;$('rows').replaceChildren();$('secret').value='';message()
-}
-$('lock').onclick=$('classList').onchange=lock
-$('load').onclick=async()=>{
- const auth={classId:$('classList').value,secret:$('secret').value}
- lock()
- const token=session
- try{
-  const rows=await api({...auth,action:'list'})
-  if(token!==session)return
-  item($('rows'),'h3',rows.length+' submissions')
-  for(const row of rows){
-   const box=item($('rows'),'article','')
-   item(box,'strong',title(row.id)+' · '+row.score+'/10')
-   item(box,'small',new Date(row.time).toLocaleString()+' · '+row.files+' files')
-   const open=item(box,'button','View submission',async()=>{
-    try{
-     const data=await api({...auth,action:'read',receipt:row.receipt})
-     if(token!==session)return
-     open.remove()
-     item(box,'p',data.name+' · '+data.reg)
-     data.answers.forEach((n,i)=>item(box,'div','Q'+(i+1)+' · '+letters[n]+' · '+options(row.id,i)[n]))
-     data.files.forEach((file,i)=>item(box,'button','Download '+(i+1)+' · '+file.ext.toUpperCase(),()=>{
-      const bytes=Uint8Array.from(atob(file.data),c=>c.charCodeAt(0))
-      download(new Blob([bytes],{type:'application/octet-stream'}),'NumSphere-'+row.receipt+'-'+(i+1)+'.'+file.ext)
-     }))
-    }catch(e){message(e.message)}
-   })
-  }
- }catch(e){message(e.message)}
-}
-if(inbox){
- $('title').textContent='Lecturer inbox'
- $('inbox').hidden=false
- addEventListener('pagehide',lock)
- directory()
-}else if(Object.hasOwn(papers,id)){
+if(Object.hasOwn(papers,id)){
  $('title').textContent=title(id)
  $('start').hidden=false
  try{$('resume').hidden=!sessionStorage.getItem(key)}catch{}
  directory()
 }else message('Choose a quiz from the NumSphere dashboard.')
-
-function resetConfig(){
- for(const id of ['classCode','lecturerKey','settings'])$(id).value=''
- $('config').hidden=true
- $('copy').textContent='Copy private configuration'
-}
-$('reset').onclick=resetConfig
-$('generate').onclick=()=>{
- const name=$('teacher').value.trim(),group=$('courseGroup').value.trim()
- if(!name||!group)return message('Enter a lecturer name and class.')
- message();resetConfig()
- const code=crypto.randomUUID().replaceAll('-','').slice(0,12)
- const secret=crypto.randomUUID()
- $('classCode').value=code
- $('lecturerKey').value=secret
- $('settings').value=JSON.stringify([{id:crypto.randomUUID(),name,group,code,secret}])
- $('config').hidden=false
-}
-$('copy').onclick=async()=>{
- try{await navigator.clipboard.writeText($('settings').value);$('copy').textContent='Copied'}
- catch{$('settings').select();message('Select Copy on your device.')}
-}

@@ -1,0 +1,118 @@
+import {admin,verifyRequestOrigin} from '@netlify/identity'
+import {randomBytes,randomUUID,createHash} from 'node:crypto'
+const validId=id=>typeof id==='string'&&/^[a-zA-Z0-9_-]{1,64}$/.test(id)
+const digest=value=>createHash('sha256').update(value).digest('hex')
+const name='__Host-numsphere'
+const cookie=(v,age)=>name+'='+v+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age='+age
+const reply=(data,status=200,session)=>Response.json(data,{status,headers:{'Cache-Control':'private, no-store',...(session?{'Set-Cookie':session}:{})}})
+const deny=()=>reply({error:'Access denied. Sign in with an authorised account.'},403)
+const read=(db,key)=>db.get(key,{type:'json'})
+const emailOk=s=>typeof s==='string'&&s.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s)
+export function sameSite(req){
+ try{verifyRequestOrigin(req);return true}catch{return false}
+}
+export async function classes(db){
+ const records=new Map()
+ for(const {id,name,group,code} of JSON.parse(process.env.NUMSPHERE_LECTURERS||'[]')){
+  if(!validId(id)||typeof code!=='string'||code.length<8)throw Error('Invalid directory')
+  records.set(id,{id,name,group,code})
+ }
+ const {blobs}=await db.list({prefix:'classes/'})
+ for(const r of await Promise.all(blobs.map(b=>read(db,b.key))))if(r)records.set(r.id,r)
+ return [...records.values()]
+}
+async function identity(path,body,token){
+ const base=globalThis.netlifyIdentityContext?.url||new URL('/.netlify/identity',process.env.URL).href
+ const form=body instanceof URLSearchParams
+ const res=await fetch(base.replace(/\/$/,'')+path,{
+  method:body===undefined?'GET':token?'PUT':'POST',redirect:'error',
+  headers:{'Content-Type':form?'application/x-www-form-urlencoded':'application/json',...(token?{Authorization:'Bearer '+token}:{})},
+  body:form?body:JSON.stringify(body),signal:AbortSignal.timeout(10000)})
+ if(!res.ok)return null
+ return res.json().catch(()=>({}))
+}
+async function current(req,db){
+ const raw=(req.headers.get('cookie')||'').split(/;\s*/).find(v=>v.startsWith(name+'='))?.slice(name.length+1)
+ if(!raw||!/^[a-f0-9]{64}$/.test(raw))return null
+ const key='sessions/'+digest(raw)
+ const s=await read(db,key)
+ if(!s||s.until<=Date.now()){if(s)await db.delete(key);return null}
+ const user=await admin.getUser(s.id)
+ if(!user.confirmedAt||user.email!==s.email||s.version!==await db.get('version/'+s.id))return null
+ return {key,id:user.id,email:user.email,isAdmin:user.roles?.includes('admin')===true}
+}
+export async function allowed(req,db,r){
+ if(!sameSite(req))return false
+ const user=await current(req,db)
+ return !!user&&(user.isAdmin||r.owner===user.id)
+}
+async function findUser(email){
+ for(let page=1;;page++){
+  const users=await admin.listUsers({page,perPage:50})
+  const found=users.find(u=>u.email?.toLowerCase()===email)
+  if(found||users.length<50)return found
+ }
+}
+export async function staff(req,db){
+ if(req.method!=='POST'||!sameSite(req)||!req.headers.get('content-type')?.startsWith('application/json'))return deny()
+ const b=await req.json()
+ const email=String(b.email||'').trim().toLowerCase()
+ const password=typeof b.password==='string'?b.password:''
+ if(b.action==='forgot'){
+  if(emailOk(email))await identity('/recover',{email})
+  return reply({ok:true})
+ }
+ if(b.action==='reset'||b.action==='invite'){
+  const failed=()=>reply({error:'This link is invalid or expired. Request a new email.'},400)
+  if(!b.token||typeof b.token!=='string'||password.length<12||password.length>128)return failed()
+  const invite=b.action==='invite'
+  const result=await identity('/verify',{type:invite?'signup':'recovery',token:b.token,...(invite?{password}:{})})
+  if(!result?.access_token)return failed()
+  const account=invite?await identity('/user',undefined,result.access_token):await identity('/user',{password},result.access_token)
+  if(!account?.id)return failed()
+  await db.set('version/'+account.id,randomUUID())
+  return reply({ok:true},200,cookie('',0))
+ }
+ const roster=await classes(db)
+ if(b.action==='login'){
+  if(!emailOk(email)||!password||password.length>256)return deny()
+  const result=await identity('/token',new URLSearchParams({grant_type:'password',username:email,password}))
+  if(!result?.access_token)return deny()
+  const account=await identity('/user',undefined,result.access_token)
+  if(!account?.id)return deny()
+  const u=await admin.getUser(account.id)
+  if(!u.confirmedAt||!u.email||(!u.roles?.includes('admin')&&!roster.some(r=>r.owner===u.id&&!r.disabled)))return deny()
+  const token=randomBytes(32).toString('hex')
+  const version=await db.get('version/'+u.id)
+  await db.setJSON('sessions/'+digest(token),{id:u.id,email:u.email,version,until:Date.now()+3600000})
+  return reply({ok:true},200,cookie(token,3600))
+ }
+ const u=await current(req,db)
+ if(b.action==='logout'){
+  if(u)await db.delete(u.key)
+  return reply({ok:true},200,cookie('',0))
+ }
+ if(!u)return deny()
+ if(b.action==='me'){
+  const groups=roster.filter(r=>u.isAdmin||r.owner===u.id).map(r=>({id:r.id,name:r.name,group:r.group,code:r.code,...(u.isAdmin?{email:r.email}:{} )}))
+  if(!u.isAdmin&&!groups.length)return deny()
+  return reply({email:u.email,role:u.isAdmin?'Admin':'Lecturer',groups})
+ }
+ if(!u.isAdmin)return deny()
+ const row=roster.find(r=>r.id===b.id)
+ if(b.action==='unlink'&&row){
+  await db.setJSON('classes/'+row.id,{id:row.id,name:row.name,group:row.group,code:randomBytes(8).toString('hex'),disabled:true})
+  return reply({ok:true})
+ }
+ if(b.action!=='assign'||!emailOk(email)||!['name','group'].every(k=>typeof b[k]==='string'&&b[k].trim()&&b[k].length<=90))return deny()
+ if(b.id&&(!row||row.owner))return deny()
+ let account=await findUser(email)
+ const created=!account
+ if(!account)account=await admin.createUser({email,password:randomBytes(36).toString('hex')})
+ if(!account.id||account.roles?.includes('admin'))return reply({error:'Use a separate lecturer account.'},400)
+ const id=row?.id||randomUUID()
+ await db.setJSON('classes/'+id,{id,group:b.group.trim(),name:b.name.trim(),owner:account.id,email,code:randomBytes(8).toString('hex')})
+ let sent=false
+ if(created)sent=!!await identity('/recover',{email}).catch(()=>null)
+ return reply({created,sent})
+}

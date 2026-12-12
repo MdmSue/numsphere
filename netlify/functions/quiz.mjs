@@ -1,3 +1,4 @@
+import {classes,allowed} from '../shared/staff.mjs'
 import {getStore} from '@netlify/blobs'
 import {randomUUID,randomBytes,createHmac,timingSafeEqual} from 'node:crypto'
 import {grade} from '../../lib/mark.mjs'
@@ -11,11 +12,6 @@ function same(a,b){
  const x=Buffer.from(a),y=Buffer.from(b)
  return x.length===y.length&&timingSafeEqual(x,y)
 }
-function directory(){
- const entries=JSON.parse(process.env.NUMSPHERE_LECTURERS||'[]')
- if(!Array.isArray(entries)||entries.some(r=>!valid(r.name,100)||!valid(r.group,80)||!valid(r.id,40)||!/^[a-z0-9_-]+$/i.test(r.id)||!valid(r.code,200)||r.code.length<8||!valid(r.secret,200)||r.secret.length<24||r.code===r.secret)||new Set(entries.map(r=>r.id)).size!==entries.length)throw Error('Invalid directory')
- return entries
-}
 function checkFiles(files){
  if(!Array.isArray(files)||files.length>4)return false
  let total=0
@@ -28,14 +24,14 @@ function checkFiles(files){
  })
 }
 export async function handle(req,store){
- const roster=directory()
+ const db=store()
+ const roster=(await classes(db)).filter(r=>!r.disabled)
  if(req.method==='GET')return json(roster.map(({id,name,group})=>({id,name,group})))
  if(req.method!=='POST'||!req.headers.get('content-type')?.startsWith('application/json'))return fail('Invalid request',400)
  const body=await req.json()
  const r=roster.find(x=>x.id===body.classId)
- const db=store()
  if(body.action==='list'||body.action==='read'){
-  if(!r||!same(body.secret,r.secret))return fail('Check your lecturer key.',403)
+  if(!r||!await allowed(req,db,r))return fail('Please sign in with an authorised account.',403)
   const prefix='inbox/'+r.id+'/'
   if(body.action==='read'){
    if(!/^[a-f0-9-]{36}$/.test(body.receipt))return fail('Invalid receipt')

@@ -4,3 +4,8 @@
   Content-Type: text/javascript; charset=utf-8
 /quiz.html
   Referrer-Policy: no-referrer
+/staff*
+  Cache-Control: private, no-store
+  Referrer-Policy: no-referrer
+  X-Frame-Options: DENY
+  Content-Security-Policy: default-src 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'; style-src 'self' 'unsafe-inline'; form-action 'self'
