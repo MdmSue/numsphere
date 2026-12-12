@@ -30,10 +30,10 @@ async function directory(){
    const groups=roster.filter(c=>c.lecturer===r.lecturer).map(c=>c.group)
    $('lecturer').add(new Option(r.name+(duplicate?' · '+groups.join(', '):''),r.lecturer))
   }
-  $('availability').textContent=roster.length?'Choose your lecturer to submit answers and working.':'No registered classes yet. Independent practice and PDF downloads are available.'
+  $('availability').textContent=roster.length?'Choose your lecturer to submit your answers and working. If your lecturer is not listed, choose Independent Practice.':'No lecturers are listed yet. Choose Independent Practice to take the quiz and download your work as a PDF.'
 
  }catch{
-  $('availability').textContent='Class directory unavailable. Independent practice is available.'
+  $('availability').textContent='The lecturer list could not load. Refresh the page to try again or choose Independent Practice.'
 
  }
 }
@@ -163,7 +163,7 @@ async function pdf(){
   c.fillStyle='#103465';c.font='bold 38px sans-serif'
   c.fillText('NumSphere · DBM30243 · Numerical Analysis',50,82)
   c.font='32px sans-serif'
-  const lines=[title(id),profile.classId?profile.name+' · '+profile.reg:'Independent practice','Question '+(i+1)+' · '+marks[i]+' marks',i?'Evaluate the limit.':papers[id][0][0],expression(i),'Selected answer: '+selected(i),'Working']
+  const lines=[title(id),profile.classId?profile.name+' · '+profile.reg:'Independent Practice','Question '+(i+1)+' · '+marks[i]+' marks',i?'Evaluate the limit.':papers[id][0][0],expression(i),'Selected answer: '+selected(i),'Working']
   lines.forEach((line,j)=>c.fillText(line,50,150+j*66,1100))
   c.save();c.translate(50,610);c.scale(11/12,11/12);paint(c,i);c.restore()
   c.strokeStyle='#a8cce6';c.strokeRect(50,610,1100,880)
@@ -213,7 +213,7 @@ $('submit').onclick=async()=>{
   $('quiz').hidden=true
   const root=$('results');root.hidden=false
   item(root,'h2','Your score · '+result.score+' / 10')
-  item(root,'small',offline?'Local practice only. No submission recorded.':result.receipt?'Sent to your lecturer · Receipt '+result.receipt:'Independent practice · Submitted')
+  item(root,'small',offline?'Local practice only. No submission recorded.':result.receipt?'Sent to your lecturer · Receipt '+result.receipt:'Independent Practice · No answers sent to a lecturer')
   result.details.forEach((d,i)=>{
    item(root,'h3','Question '+(i+1)+' · '+d.awarded+'/'+marks[i]+' · '+(d.awarded?'Correct':'Incorrect')).className=d.awarded?'ok':'wrong'
    item(root,'div','Your answer: '+selected(i))
