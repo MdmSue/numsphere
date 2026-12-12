@@ -45,7 +45,25 @@ function rows_(t){
  return t.getDataRange().getValues().slice(1).map(r=>Object.fromEntries(headers.map((h,i)=>[h,r[i]])))
 }
 function records(){
- return rows_(table_()).map(r=>({...r,updatedAt:String(r.updatedAt)}))
+ return rows_(table_()).filter(r=>r.active!=='PADAM').map(r=>({...r,updatedAt:String(r.updatedAt)}))
+}
+function removeRegistration(id,all,expected){
+ const lock=LockService.getScriptLock()
+ lock.waitLock(30000)
+ try{
+  const t=table_(),rows=rows_(t)
+  const selected=rows.find(r=>r.id===id&&r.active!=='PADAM')
+  if(!selected||!selected.lecturerId)throw Error('Buka semula panel.')
+  const targets=rows.filter(r=>r.active!=='PADAM'&&(all===true?r.lecturerId===selected.lecturerId:r.id===id))
+  const snapshot=targets.map(r=>[r.id,r.name,r.email,r.className,String(r.updatedAt)])
+  if(JSON.stringify(snapshot)!==JSON.stringify(expected))throw Error('Rekod berubah. Buka semula panel dan semak pilihan.')
+  const status=rows.map(r=>[targets.includes(r)?'PADAM':r.active])
+  t.getRange(2,8,status.length,1).setValues(status)
+  SpreadsheetApp.flush()
+  try{publish_(rows_(t))}
+  catch(e){throw Error('Rekod diarkibkan. Pilih NumSphere → Selaraskan sekarang untuk mengemas kini aplikasi. '+e.message)}
+  return records()
+ }finally{lock.releaseLock()}
 }
 function openRegistry(){
  table_()
@@ -61,20 +79,43 @@ function openRegistry(){
  <label>Pautan Google Sheet keputusan<input type="url" id="sheet" required></label>
  <label><input id="active" type="checkbox" checked> Aktif</label>
  <button id="save">Simpan dan selaraskan</button></form>
- <p id="msg" role="status"></p>
+ <div id="remove" hidden>
+ <button type="button" id="one" style="background:#96322c">Padam kelas ini</button>
+ <button type="button" id="all" style="background:#791b28">Padam pensyarah dan semua kelas</button>
+ <small>Rekod diarkibkan. Markah, fail dan penghantaran tertunggak dikekalkan.</small></div>
+ <p id="msg"  role="status"></p>
  <small>Untuk kelas tambahan pilih rekod baharu dan gunakan e-mel yang sama. Hanya kelas aktif dipaparkan kepada pelajar.</small>
  <script>
  const el=id=>document.getElementById(id)
  let rows=[]
- function fail(e){el('msg').textContent=e.message;el('save').disabled=false}
+ function busy(value){
+  for(const k of ['one','all','record','save'])el(k).disabled=value
+ }
+ function removeRows(all){
+  const id=el('record').value
+  const r=rows.find(x=>x.id===id)
+  if(!r)return
+  const chosen=rows.filter(x=>all?x.lecturerId===r.lecturerId:x.id===id)
+  const expected=chosen.map(x=>[x.id,x.name,x.email,x.className,x.updatedAt])
+  if(!confirm('Padam '+(all?'semua kelas':'kelas ini')+' bagi '+r.name+' ('+r.email+')? '+chosen.map(x=>x.className).join(', ')))return
+  busy(true)
+  el('msg').textContent='Mengarkibkan…'
+  google.script.run.withFailureHandler(fail).withSuccessHandler(d=>{
+   load(d);el('msg').textContent='Rekod diarkibkan dan senarai pelajar dikemas kini.'
+  }).removeRegistration(id,all,expected)
+ }
+ el('one').onclick=()=>removeRows(false)
+ el('all').onclick=()=>removeRows(true)
+ function fail(e){el('msg').textContent=e.message;busy(false)}
  function load(data){
   rows=data
   el('record').replaceChildren(new Option('Rekod baharu',''),...rows.map(r=>new Option(r.name+' · '+r.className+(r.active?'':' (tidak aktif)'),r.id)))
   el('record').onchange()
-  el('save').disabled=false
+  busy(false)
  }
  el('record').onchange=()=>{
   const r=rows.find(x=>x.id===el('record').value)
+  el('remove').hidden=!r
   el('form').reset()
   if(!r)return
   el('name').value=r.name;el('group').value=r.className;el('email').value=r.email
@@ -84,7 +125,7 @@ function openRegistry(){
  }
  el('form').onsubmit=e=>{
   e.preventDefault()
-  el('save').disabled=true;el('msg').textContent='Menyimpan…'
+  busy(true);el('msg').textContent='Menyimpan…'
   const data=Object.fromEntries(['record','name','email','group','folder','sheet'].map(k=>[k,el(k).value.trim()]))
   data.active=el('active').checked
   google.script.run.withFailureHandler(fail).withSuccessHandler(d=>{load(d);el('msg').textContent='Berjaya diselaraskan.'}).saveRecord(data)
@@ -115,9 +156,9 @@ function saveRecord(d){
   const answerFolderId=d.folder.match(/^https:\/\/drive\.google\.com\/drive\/(?:u\/\d+\/)?folders\/([\w-]+)/)?.[1]
   const resultSheetId=d.sheet.match(/^https:\/\/docs\.google\.com\/spreadsheets\/(?:u\/\d+\/)?d\/([\w-]+)/)?.[1]
   if(!answerFolderId||!resultSheetId||!/^\S+@\S+\.\S+$/.test(email)||[d.name,d.group,email].some(x=>!x||x.length>100||/^[=+@-]/.test(x)))throw Error('Semak nama, e-mel, kelas dan pautan.')
-  if(d.record&&!old)throw Error('Buka semula panel.')
-  if(rows.some(r=>r.id!==d.record&&r.email===email&&r.className.toLowerCase()===d.group.toLowerCase()))throw Error('Kelas sudah wujud.')
-  const person=rows.find(r=>r.email===email)
+  if(d.record&&(!old||old.active==='PADAM'))throw Error('Buka semula panel.')
+  if(rows.some(r=>r.active!=='PADAM'&&r.id!==d.record&&r.email===email&&r.className.toLowerCase()===d.group.toLowerCase()))throw Error('Kelas sudah wujud.')
+  const person=rows.find(r=>r.active!=='PADAM'&&r.email===email)
   const same=old&&old.email===email&&old.answerFolderId===answerFolderId&&old.resultSheetId===resultSheetId
   if(old&&!same&&call_('list').items.some(item=>item.startsWith('gs-'+old.id+'/')))throw Error('Selaraskan penghantaran tertunggak dahulu.')
   const r={id:old?.id||Utilities.getUuid(),lecturerId:person?.lecturerId||Utilities.getUuid(),name:d.name,email,className:d.group,answerFolderId,resultSheetId,active:d.active===true,updatedAt:new Date(),route:same?old.route:Utilities.getUuid()}

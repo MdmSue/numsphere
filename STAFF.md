@@ -23,3 +23,9 @@ Gunakan Google Sheets dalam pelayar komputer. Pada tablet, cuba Desktop site. Ap
 - Netlify Blobs mengekalkan rekod dan salinan lampiran. Skrip memproses sehingga 20 penghantaran setiap pusingan, tertakluk kepada kuota. Untuk 300 penghantaran serentak, peruntukkan sekurang-kurangnya 15 pusingan.
 - Fail dalam folder My Drive pensyarah biasanya dimiliki oleh akaun admin yang menciptanya melalui skrip. Fail boleh menggunakan kuota admin atau kuota bersama institusi. Pantau storan dan patuhi dasar institusi.
 - Pemilihan kelas tidak mengesahkan identiti pelajar. Hanya nama, kelas dan pengecam pilihan dihantar kepada pelajar. Elakkan perkongsian awam dan gunakan hanya data yang dibenarkan.
+
+## Padam pendaftaran
+
+Kemas kini Code.gs dalam projek Apps Script yang sama, simpan dan muat semula Google Sheet. Buka NumSphere → 2. Pensyarah dan kelas. Pilih rekod, tekan Padam kelas ini atau Padam pensyarah dan semua kelas, kemudian semak nama, e-mel dan senarai kelas sebelum mengesahkan. Semua kelas merujuk kepada rekod dengan lecturerId yang sama.
+
+Rekod bertanda PADAM kekal dalam tab Classes untuk penghantaran tertunggak dan tidak dipaparkan dalam panel atau pilihan pelajar. Jangan padam baris secara manual. Tiada markah atau fail dipadam. Jika sambungan gagal, pilih Selaraskan sekarang selepas membetulkan sambungan.
