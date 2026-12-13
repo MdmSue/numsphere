@@ -46,13 +46,13 @@ body.exam #tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4
 <p><b>Taylor</b> · The term of degree n is f<sup>(n)</sup>(a)(x − a)ⁿ/n! starting at n = 0. For Maclaurin, set a = 0.</p></details>
 <div id="question">
 <h2 id="heading"></h2><p id="prompt"></p><div class="formula" id="formula"></div>
-<div class="grid" id="choices"></div>
+<div class="grid" id="choices"></div><button hidden id="clearAnswer">Clear answer</button>
 <details id="board"><summary>✎ Whiteboard · optional working</summary>
 <div class="row" id="tools"><button class="active" id="pen">Pen</button><button id="erase">Eraser</button><button id="undo">Undo</button><button id="clear">Clear</button></div>
 <canvas id="paper" width="1200" height="960" aria-label="Write your working with a stylus, finger or mouse"></canvas>
 <small>Each question has its own board. Scroll outside the writing area.</small></details>
 <div class="row spread"><button id="prev">← Back</button><button class="primary" id="next">Next →</button></div></div>
-<div id="review" hidden><h2>Review your answers</h2><div id="summary"></div>
+<div id="review" hidden><h2>Review your answers</h2><p id="reviewNote" role="status"></p><div id="summary"></div>
 <div id="uploads" hidden><label><input type="checkbox" id="include" checked> Attach my whiteboard PDF</label>
 <p><label>Upload working (optional)<input type="file" accept="application/pdf,image/jpeg,image/png" id="files" multiple></label></p><small>Up to 3 files · PDF, JPG or PNG · 3.5 MB total including the board.</small>
 <p id="destination"></p></div>

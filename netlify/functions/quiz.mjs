@@ -64,7 +64,9 @@ export async function handle(req,store){
  if(body.action!=='submit'||!Object.hasOwn(papers,body.id)||!checkFiles(body.files))return fail('Check the set and attachments (3.5 MB total).')
  const final=body.id===finalId
  if(final&&body.classId&&!directory)return fail('Final Exam submissions require a registered Google Sheets class.',403)
- const result=grade(body.id,body.answers)
+ let result
+ try{result=grade(body.id,body.answers)}
+ catch{return fail(final?'Select at least one answer.':'Complete all quiz questions.')}
  const registered=body.classId!==''
  if(registered){
   if(!r)return fail('This class is no longer available. Please select an active class.',403)

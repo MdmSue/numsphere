@@ -75,7 +75,7 @@ export async function sync(req,db){
 }
 export async function deliver(db,b,entry,path,queueKey,receipt,group,config){
  const hashes=entry.files.map(f=>digest(Buffer.from(f.data,'base64')))
- if(b.action==='get')return reply({receipt,group,assessment:title(entry.id),id:entry.id,time:new Date(entry.time).toISOString(),name:entry.name,reg:entry.reg,answers:entry.answers.map(i=>'ABCD'[i]),score:entry.score,files:entry.files.map((f,i)=>({...f,hash:hashes[i]}))})
+ if(b.action==='get')return reply({receipt,group,assessment:title(entry.id),id:entry.id,time:new Date(entry.time).toISOString(),name:entry.name,reg:entry.reg,answers:entry.answers.map(i=>i===null?'Unanswered':'ABCD'[i]),score:entry.score,files:entry.files.map((f,i)=>({...f,hash:hashes[i]}))})
  if(!Array.isArray(b.files)||b.files.length!==hashes.length||!hashes.every((h,i)=>valid(b.files[i]?.id)&&b.files[i].hash===h))return denied()
  const {time,score,id}=entry
  entry.driveFiles=b.files.map((f,i)=>({id:f.id,ext:entry.files[i].ext}))

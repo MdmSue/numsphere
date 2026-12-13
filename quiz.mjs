@@ -1,11 +1,13 @@
 import {exam,finalId} from './lib/final.mjs'
-import {papers,marks as quizMarks,title,options} from './lib/papers.mjs'
+import {submissionPolicy,papers,marks as quizMarks,title,options} from './lib/papers.mjs'
 const $=id=>document.getElementById(id)
 const params=new URLSearchParams(location.search)
 const id=params.get('set')
 const final=id===finalId
 const marks=final?exam.map(q=>q[1]):quizMarks
-const count=marks.length,total=marks.reduce((a,b)=>a+b,0)
+const count=marks.length
+const policy=submissionPolicy(final?'final':'quiz',count)
+const total=policy.maximum
 const label=i=>final?exam[i][0]:String(i+1)
 if(final){
  document.body.classList.add('exam')
@@ -13,7 +15,7 @@ if(final){
  document.title='Final Exam · NumSphere'
  $('start').querySelector('h2').textContent='4 questions · 18 parts · 100 marks · 2 hours'
  $('begin').textContent='Begin Final Exam →'
- $('start').querySelector('p').textContent='Objective practice · 4 November 2026. Answer all 18 parts. Each question carries 25 marks. Choose one answer per part. No partial marks. Use the whiteboard and download your working as a PDF. The timer is a guide.'
+ $('start').querySelector('p').textContent='Objective practice · 4 November 2026. Choose any parts to practise. Answer at least one, then tap Review to submit. Unanswered parts earn 0 marks. Your score is always out of 100. Use the whiteboard and download your working as a PDF. The timer is a guide.'
 }
 const endpoint='/.netlify/functions/quiz'
 const letters='ABCD',key='numsphere.practice.v1.'+id
@@ -134,14 +136,23 @@ function render(i){
  $('choices').replaceChildren()
  options(id,i).forEach((value,n)=>{
   const button=item($('choices'),'button',letters[n]+' · '+value.replaceAll(' | ','\n'),()=>{
-   state.answers[i]=n;save();navigation()
+   state.answers[i]=n;save();navigation();$('clearAnswer').disabled=false
    Array.from($('choices').children).forEach((el,j)=>highlight(el,n===j))
   })
   highlight(button,state.answers[i]===n)
  })
+ $('clearAnswer').hidden=!policy.flexible
+ $('clearAnswer').disabled=state.answers[i]===null
  $('prev').disabled=i===0
  $('next').textContent=i===count-1?'Review →':'Next →'
  redraw()
+}
+$('clearAnswer').onclick=()=>{
+ if(!policy.flexible||index>=count)return
+ state.answers[index]=null
+ save();navigation()
+ for(const el of $('choices').children)highlight(el,false)
+ $('clearAnswer').disabled=true
 }
 function highlight(el,on){
  el.classList.toggle('active',on);el.setAttribute('aria-pressed',String(on))
@@ -152,8 +163,11 @@ function review(){
  $('question').hidden=true;$('review').hidden=false
  $('summary').replaceChildren()
  for(let i=0;i<count;i++)item($('summary'),'p','Question '+label(i)+' · '+selected(i))
- $('submit').disabled=state.answers.includes(null)
- if($('submit').disabled)item($('summary'),'p','Answer every question before submitting.')
+ $('submit').disabled=!policy.accepts(state.answers)
+ const skipped=state.answers.filter(a=>a===null).length
+ $('reviewNote').textContent=policy.flexible
+  ? skipped===count?'Choose at least one answer to submit.':(count-skipped)+' answered · '+skipped+' unanswered. Unanswered parts earn 0 marks. Score out of '+total+'.'
+  : skipped?'Answer every question before submitting.':''
 }
 function draw(c,s){
  c.strokeStyle=s.erase?'white':'#0a3973'
@@ -264,6 +278,10 @@ $('submit').onclick=async()=>{
   item(root,'h2','Your score · '+result.score+' / '+total)
   item(root,'small',offline?'Local practice only. No submission recorded.':result.receipt?'Sent to your lecturer · Receipt '+result.receipt:'Independent Practice · No answers sent to a lecturer')
   result.details.forEach((d,i)=>{
+   if(state.answers[i]===null){
+    item(root,'h3','Question '+label(i)+' · 0/'+marks[i]+' · Unanswered')
+    return
+   }
    item(root,'h3','Question '+label(i)+' · '+d.awarded+'/'+marks[i]+' · '+(d.awarded?'Correct':'Incorrect')).className=d.awarded?'ok':'wrong'
    item(root,'div','Your answer: '+selected(i))
    item(root,'p','Answer: '+letters[d.correct]+' · '+options(id,i)[d.correct]+'. '+d.why)
