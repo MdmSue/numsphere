@@ -29,3 +29,11 @@ Gunakan Google Sheets dalam pelayar komputer. Pada tablet, cuba Desktop site. Ap
 Kemas kini Code.gs dalam projek Apps Script yang sama, simpan dan muat semula Google Sheet. Buka NumSphere → 2. Pensyarah dan kelas. Pilih rekod, tekan Padam kelas ini atau Padam pensyarah dan semua kelas, kemudian semak nama, e-mel dan senarai kelas sebelum mengesahkan. Semua kelas merujuk kepada rekod dengan lecturerId yang sama.
 
 Rekod bertanda PADAM kekal dalam tab Classes untuk penghantaran tertunggak dan tidak dipaparkan dalam panel atau pilihan pelajar. Jangan padam baris secara manual. Tiada markah atau fail dipadam. Jika sambungan gagal, pilih Selaraskan sekarang selepas membetulkan sambungan.
+
+## Final Exam · Sesi I 2026/2027
+
+Gantikan kandungan Code.gs dalam projek Apps Script admin sedia ada dengan NumSphereAdmin.gs.txt terkini. Simpan, muat semula helaian dan pilih NumSphere → Selaraskan sekarang. Kekalkan kunci dan rekod kelas. Skrip terdahulu hanya mengambil Quiz. Final Exam menunggu dalam giliran berasingan sehingga skrip dikemas kini.
+
+Semak tab NumSphere_FinalExam dalam helaian keputusan pensyarah selepas penghantaran pertama. Lajur G hingga X mengandungi 18 jawapan, Y markah, Z maksimum 100 dan AA hingga AD pautan lampiran. Tab NumSphere_Results kekal untuk Quiz. Fail jawapan menggunakan folder kelas yang sama. Uji dahulu dengan rekod tanpa maklumat pelajar sebenar.
+
+Setiap bahagian menerima markah penuh untuk pilihan tepat atau sifar. Tiada markah separa. Masa dua jam ialah panduan latihan. Skema latihan dijana secara berasingan, tanpa skema rasmi.

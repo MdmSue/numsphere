@@ -1,7 +1,20 @@
-import {papers,marks,title,options} from './lib/papers.mjs'
+import {exam,finalId} from './lib/final.mjs'
+import {papers,marks as quizMarks,title,options} from './lib/papers.mjs'
 const $=id=>document.getElementById(id)
 const params=new URLSearchParams(location.search)
 const id=params.get('set')
+const final=id===finalId
+const marks=final?exam.map(q=>q[1]):quizMarks
+const count=marks.length,total=marks.reduce((a,b)=>a+b,0)
+const label=i=>final?exam[i][0]:String(i+1)
+if(final){
+ document.body.classList.add('exam')
+ $('formulaHelp').hidden=false
+ document.title='Final Exam · NumSphere'
+ $('start').querySelector('h2').textContent='4 questions · 18 parts · 100 marks · 2 hours'
+ $('begin').textContent='Begin Final Exam →'
+ $('start').querySelector('p').textContent='Objective practice · 4 November 2026. Answer all 18 parts. Each question carries 25 marks. Choose one answer per part. No partial marks. Use the whiteboard and download your working as a PDF. The timer is a guide.'
+}
 const endpoint='/.netlify/functions/quiz'
 const letters='ABCD',key='numsphere.practice.v1.'+id
 let state,index=0,timer,roster=[],profile,pen='pen',stroke,pointer
@@ -42,7 +55,7 @@ function save(){
  catch{message('Draft storage full. Download your work before leaving.')}
 }
 function tick(){
- const left=Math.ceil((state.started+900000-Date.now())/1000)
+ const left=Math.ceil((state.started+(final?7200000:900000)-Date.now())/1000)
  $('time').textContent=left<=0?'Time up · Finish your practice':Math.floor(left/60)+':'+String(left%60).padStart(2,'0')
 }
 function start(resume){
@@ -60,7 +73,7 @@ function start(resume){
   try{guest=localStorage.getItem('numsphere.guest')||guest;localStorage.setItem('numsphere.guest',guest)}catch{}
   profile.guest=guest
  }
- state=resume?JSON.parse(sessionStorage.getItem(key)):{answers:[null,null,null],boards:[[],[],[]],started:Date.now(),attempt:crypto.randomUUID()}
+ state=resume?JSON.parse(sessionStorage.getItem(key)):{answers:Array(count).fill(null),boards:Array.from({length:count},()=>[]),started:Date.now(),attempt:crypto.randomUUID()}
  $('start').hidden=true
  $('uploads').hidden=!classId
  $('quiz').hidden=$('download').hidden=false
@@ -71,18 +84,34 @@ function selected(i){
  return n===null?'Unanswered':letters[n]+' · '+options(id,i)[n]
 }
 function navigation(){
- $('progress').textContent=state.answers.filter(a=>a!==null).length+' / 3 answered'
+ $('progress').textContent=state.answers.filter(a=>a!==null).length+' / '+count+' answered'
  $('tabs').replaceChildren()
- for(let i=0;i<3;i++){
-  const b=item($('tabs'),'button','Q'+(i+1)+(state.answers[i]!==null?' ✓':''),()=>render(i))
+ for(let i=0;i<count;i++){
+  const b=item($('tabs'),'button',(final?label(i):'Q'+label(i))+(state.answers[i]!==null?' ✓':''),()=>render(i))
   b.classList.toggle('active',i===index)
  }
- item($('tabs'),'button','Review',review).classList.toggle('active',index===3)
+ item($('tabs'),'button','Review',review).classList.toggle('active',index===count)
 }
+const figure=`<svg viewBox="0 0 300 215" role="img" aria-label="Figure 3(c). Shaded region above the parabola between x = −2 and x = 2, below the x-axis">
+<path d="M70 55 Q150 311 230 55Z" fill="#83e1df"/>
+<path d="M55 2.5 Q150 363.5 245 2.5" fill="none" stroke="#104677" stroke-width="2.5"/>
+<path d="M20 55H280l-6 -4m6 4-6 4M150 199V7l-4 6m4-6 4 6" stroke="#123558" fill="none"/>
+<g font-size="15" fill="#103465"><text x="45" y="74">−2</text><text x="234" y="74">2</text><text x="155" y="187">−4</text><text x="283" y="60">x</text><text x="159" y="14">y</text><text x="112" y="212">Figure 3(c)</text></g></svg>`
 function questionText(i,html=false){
- const [a,b,c,point,factor]=papers[id][i]
  const limit=x=>html?'<span class="lim">lim<small>x → '+x+'</small></span>':'lim (x → '+x+') '
  const fraction=(n,d)=>html?'<span class="frac"><span>'+n+'</span><span>'+d+'</span></span>':'('+n+') / ('+d+')'
+ if(final){
+  const [, ,prompt,plain]=exam[i]
+  if(!html)return [prompt,plain]
+  const fractions=[['x² − 7x + 10','x − 5'],['x − 3','√<span class="root">x + 6</span> − 3'],['7x² + 1','x² + 2x − 3']]
+  if(i<5){
+   const arg=i===0?'5(x³ − 7)':i===1?'⁵√<span class="root">8x²</span>':'<span class="grouped"><span>(</span>'+fraction(...fractions[i-2])+'<span>)</span></span>'
+   return [prompt,limit(['3','−2','5','3','∞'][i])+arg]
+  }
+  const formula=plain.replace('3/x²',fraction('3','x²')).replace('√(2x + 3)','√<span class="root">2x + 3</span>').replace(/e([²³]?)ˣ/g,(_,n)=>'<i>e</i><sup>'+(n==='²'?'2':n?'3':'')+'x</sup>')
+  return [prompt,formula+(i===14?figure:'')]
+ }
+ const [a,b,c,point,factor]=papers[id][i]
  if(i){
   const f=fraction(b,c)
   const wrap=factor||i===2
@@ -97,30 +126,32 @@ function questionText(i,html=false){
 function render(i){
  message();finish();index=i;navigation()
  $('review').hidden=true;$('question').hidden=false
- $('heading').textContent='Question '+(i+1)+' · '+marks[i]+' marks'
+ if(final)scrollTo(0,0)
+ $('heading').textContent='Question '+label(i)+' · '+marks[i]+' marks'
  const [prompt,formula]=questionText(i,true)
  $('prompt').innerHTML=prompt
  $('formula').innerHTML=formula
  $('choices').replaceChildren()
  options(id,i).forEach((value,n)=>{
-  const button=item($('choices'),'button',letters[n]+' · '+value,()=>{
+  const button=item($('choices'),'button',letters[n]+' · '+value.replaceAll(' | ','\n'),()=>{
    state.answers[i]=n;save();navigation()
    Array.from($('choices').children).forEach((el,j)=>highlight(el,n===j))
   })
   highlight(button,state.answers[i]===n)
  })
  $('prev').disabled=i===0
- $('next').textContent=i===2?'Review →':'Next →'
+ $('next').textContent=i===count-1?'Review →':'Next →'
  redraw()
 }
 function highlight(el,on){
  el.classList.toggle('active',on);el.setAttribute('aria-pressed',String(on))
 }
 function review(){
- finish();index=3;navigation();message()
+ if(final)scrollTo(0,0)
+ finish();index=count;navigation();message()
  $('question').hidden=true;$('review').hidden=false
  $('summary').replaceChildren()
- for(let i=0;i<3;i++)item($('summary'),'p','Question '+(i+1)+' · '+selected(i))
+ for(let i=0;i<count;i++)item($('summary'),'p','Question '+label(i)+' · '+selected(i))
  $('submit').disabled=state.answers.includes(null)
  if($('submit').disabled)item($('summary'),'p','Answer every question before submitting.')
 }
@@ -169,16 +200,23 @@ async function pdf(){
  const canvas=document.createElement('canvas')
  canvas.width=1200;canvas.height=1660
  const c=canvas.getContext('2d')
- for(let i=0;i<3;i++){
+ for(let i=0;i<count;i++){
   c.fillStyle='white';c.fillRect(0,0,1200,1660)
   c.fillStyle='#103465';c.font='bold 38px sans-serif'
   c.fillText('NumSphere · DBM30243 · Numerical Analysis',50,82)
   c.font='32px sans-serif'
-  const lines=[title(id),profile.classId?profile.name+' · '+profile.reg:'Independent Practice','Question '+(i+1)+' · '+marks[i]+' marks',...questionText(i),'Selected answer: '+selected(i),'Working']
-  lines.forEach((line,j)=>c.fillText(line,50,150+j*66,1100))
+  const lines=[title(id),profile.classId?profile.name+' · '+profile.reg:'Independent Practice','Question '+label(i)+' · '+marks[i]+' marks',...questionText(i),'Selected answer: '+selected(i),'Working']
+  lines.forEach((line,j)=>c.fillText(line,50,150+j*66,final&&i===14?850:1100))
+  if(final&&i===14){
+   c.save();c.translate(920,310);c.scale(.75,.75)
+   c.fillStyle='#ccecf6';c.beginPath();c.moveTo(70,55);c.quadraticCurveTo(150,311,230,55);c.fill()
+   c.strokeStyle='#103465';c.lineWidth=3;c.beginPath();c.moveTo(55,2.5);c.quadraticCurveTo(150,363.5,245,2.5)
+   c.moveTo(20,55);c.lineTo(280,55);c.moveTo(150,0);c.lineTo(150,199);c.stroke()
+   c.font='22px sans-serif';c.fillStyle='#103465';c.fillText('−2',34,81);c.fillText('2',240,81);c.fillText('x',282,58);c.fillText('y',158,20);c.restore()
+  }
   c.save();c.translate(50,610);c.scale(11/12,11/12);paint(c,i);c.restore()
   c.strokeStyle='#a8cce6';c.strokeRect(50,610,1100,880)
-  c.fillText('Page '+(i+1)+' of 3',50,1590)
+  c.fillText('Page '+(i+1)+' of '+count,50,1590)
   const image=await doc.embedJpg(canvas.toDataURL('image/jpeg',.87))
   doc.addPage([600,830]).drawImage(image,{x:0,y:0,width:600,height:830})
  }
@@ -223,13 +261,18 @@ $('submit').onclick=async()=>{
   try{sessionStorage.removeItem(key)}catch{}
   $('quiz').hidden=true
   const root=$('results');root.hidden=false
-  item(root,'h2','Your score · '+result.score+' / 10')
+  item(root,'h2','Your score · '+result.score+' / '+total)
   item(root,'small',offline?'Local practice only. No submission recorded.':result.receipt?'Sent to your lecturer · Receipt '+result.receipt:'Independent Practice · No answers sent to a lecturer')
   result.details.forEach((d,i)=>{
-   item(root,'h3','Question '+(i+1)+' · '+d.awarded+'/'+marks[i]+' · '+(d.awarded?'Correct':'Incorrect')).className=d.awarded?'ok':'wrong'
+   item(root,'h3','Question '+label(i)+' · '+d.awarded+'/'+marks[i]+' · '+(d.awarded?'Correct':'Incorrect')).className=d.awarded?'ok':'wrong'
    item(root,'div','Your answer: '+selected(i))
    item(root,'p','Answer: '+letters[d.correct]+' · '+options(id,i)[d.correct]+'. '+d.why)
   })
+  if(final){
+   const guide=item(root,'a','Worked solutions (PDF) ↗')
+   guide.href='FE-2026-2027-Guide.pdf';guide.target='_blank';guide.rel='noopener'
+   guide.style.display='block';guide.style.margin='18px 0'
+  }
   item(root,'button','Try again',()=>location.reload())
   scrollTo(0,0)
  }catch(error){message(error.message||'Submission failed. Please retry.')}
@@ -248,7 +291,7 @@ $('lecturer').onchange=()=>{
 $('begin').onclick=()=>start(false)
 $('resume').onclick=()=>start(true)
 $('prev').onclick=()=>render(index-1)
-$('next').onclick=()=>index===2?review():render(index+1)
+$('next').onclick=()=>index===count-1?review():render(index+1)
 $('edit').onclick=()=>render(0)
 if(Object.hasOwn(papers,id)){
  $('title').textContent=title(id)

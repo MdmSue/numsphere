@@ -26,10 +26,17 @@ export async function registry(req,db,key=process.env.NUMSPHERE_REGISTRY?.trim()
  const prefix='registryQueue/'
  if(b.action==='list'){
   const {blobs}=await db.list({prefix})
-  return reply({items:blobs.map(x=>x.key.slice(prefix.length))})
+  const items=blobs.map(x=>x.key.slice(prefix.length))
+  if(b.finalExam===true){
+   const extra=await db.list({prefix:'finalQueue/'})
+   items.push(...extra.blobs.map(x=>x.key.slice('finalQueue/'.length)))
+  }
+  return reply({items})
  }
  if(!['get','confirm'].includes(b.action)||!/^gs-[a-f0-9-]{36}\/[a-f0-9]{36}$/.test(b.item))return deny()
- const queue=prefix+b.item,path='inbox/'+b.item
+ const path='inbox/'+b.item
+ let queue=prefix+b.item
+ if(b.finalExam===true&&!await db.get(queue))queue='finalQueue/'+b.item
  if(!await db.get(queue))return reply({skip:true})
  const entry=await read(db,path)
  const receipt=b.item.split('/')[1]

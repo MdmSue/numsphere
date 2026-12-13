@@ -24,7 +24,7 @@ function call_(action,extra){
  if(!key)throw Error('Tetapkan kunci Netlify dahulu.')
  const r=UrlFetchApp.fetch('https://numsphere.netlify.app/.netlify/functions/registry',{
   method:'post',contentType:'application/json',headers:{Authorization:'Bearer '+key},
-  payload:JSON.stringify(Object.assign({action},extra)),followRedirects:false,muteHttpExceptions:true})
+  payload:JSON.stringify(Object.assign({action,finalExam:true},extra)),followRedirects:false,muteHttpExceptions:true})
  if(r.getResponseCode()!==200)throw Error('Netlify '+r.getResponseCode()+'. Semak kunci, deployment dan destinasi asal.')
  return JSON.parse(r.getContentText())
 }
@@ -176,16 +176,20 @@ function publish_(rows){
 }
 const NS_HEADERS = ['Receipt','Submitted (UTC)','Class','Assessment','Student','Registration','Q1','Q2','Q3','Score','Maximum','File 1','File 2','File 3','File 4'];
 
-function nsTab_(book,create) {
-  let tab=book.getSheetByName('NumSphere_Results');
-  if(!tab && create)tab=book.insertSheet('NumSphere_Results');
+function nsTab_(book,create,final=false) {
+  const sheetName=final?'NumSphere_FinalExam':'NumSphere_Results'
+  const columns=final?[...NS_HEADERS.slice(0,6),'1(a)(i)','1(a)(ii)','1(b)(i)','1(b)(ii)','1(b)(iii)','2(a)(i)','2(a)(ii)','2(b)(i)','2(b)(ii)','2(c)','3(a)(i)','3(a)(ii)','3(b)(i)','3(b)(ii)','3(c)','4(a)','4(b)(i)','4(b)(ii)',...NS_HEADERS.slice(9)]:NS_HEADERS
+  const range=final?'A1:AD1':'A1:O1'
+  let tab=book.getSheetByName(sheetName);
+  if(!tab && create)tab=book.insertSheet(sheetName);
   if(!tab)throw Error('Results tab missing.');
   if(!tab.getLastRow() && create) {
-    tab.appendRow(NS_HEADERS);
+    if(final&&tab.getMaxColumns()<columns.length)tab.insertColumnsAfter(tab.getMaxColumns(),columns.length-tab.getMaxColumns())
+    tab.appendRow(columns);
     tab.setFrozenRows(1);
-    tab.getRange('A1:O1').setBackground('#10396d').setFontColor('#ffffff').setFontWeight('bold');
+    tab.getRange(range).setBackground('#10396d').setFontColor('#ffffff').setFontWeight('bold');
   }
-  if(JSON.stringify(tab.getRange('A1:O1').getValues()[0])!==JSON.stringify(NS_HEADERS))
+  if(JSON.stringify(tab.getRange(range).getValues()[0])!==JSON.stringify(columns))
     throw Error('Use a new sheet or restore the NumSphere_Results header.');
   return tab;
 }
@@ -226,19 +230,23 @@ function runRegistry(){
     const route=r.route
     const row=call_('get',{item,route})
     if(row.skip)continue
-    const {folder,tab}=destination_(r)
+    const {folder,tab:quizTab}=destination_(r)
+    const final=row.id==='fe26-1'
+    if(row.answers.length!==(final?18:3))throw Error('Bilangan jawapan tidak sepadan.')
+    const tab=final?nsTab_(SpreadsheetApp.openById(r.resultSheetId),true,true):quizTab
+    const scoreIndex=6+row.answers.length,maximum=final?100:10
     row.email=r.email
         const files=row.files.map((f,i)=>nsFile_(folder,row,f,i));
         const links=files.map(f=>'https://drive.google.com/open?id='+f.id);
         const find=()=>tab.getRange(1,1,tab.getLastRow(),1).createTextFinder(row.receipt).matchEntireCell(true).findNext();
         if(!find()){
-          tab.appendRow([row.receipt,row.time,nsSafe_(row.group),row.assessment,nsSafe_(row.name),"'"+row.reg,...row.answers,row.score,10,...links]);
+          tab.appendRow([row.receipt,row.time,nsSafe_(row.group),row.assessment,nsSafe_(row.name),"'"+row.reg,...row.answers,row.score,maximum,...links]);
           SpreadsheetApp.flush();
         }
         const found=find();
         if(!found)throw Error('Missing row.');
-        const values=tab.getRange(found.getRow(),1,1,15).getValues()[0];
-        if(Number(values[9])!==row.score || links.some((link,i)=>values[11+i]!==link))throw Error('Check receipt.');
+        const values=tab.getRange(found.getRow(),1,1,scoreIndex+6).getValues()[0];
+        if(Number(values[scoreIndex])!==row.score || Number(values[scoreIndex+1])!==maximum || links.some((link,i)=>values[scoreIndex+2+i]!==link))throw Error('Check receipt.');
     call_('confirm',{item,route,files})
    }catch(e){errors++;console.warn(item+' '+e.message)}
   }
