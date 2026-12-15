@@ -7,6 +7,7 @@ export async function visits(request,store,baseline='0'){
  if(write&&(request.headers.get('origin')!==new URL(request.url).origin||request.headers.get('x-numsphere-visit')!=='1'))return new Response(null,{status:403})
  const active=/(?:^|;\s*)__Host-nsvisit=1(?:;|$)/.test(request.headers.get('cookie')||'')
  const headers={'Cache-Control':'private, no-store'}
+ const estimatedVisits=80
  const offset=Number(baseline)
  if(!Number.isSafeInteger(offset)||offset<0)throw Error('Invalid historical total')
  for(let i=0;i<12;i++){
@@ -22,7 +23,7 @@ export async function visits(request,store,baseline='0'){
    }
   }
   if(write)headers['Set-Cookie']='__Host-nsvisit=1; Max-Age=1800; Path=/; Secure; HttpOnly; SameSite=Lax'
-  return Response.json({count:offset+data.count,start:offset?null:data.start},{headers})
+  return Response.json({count:estimatedVisits+offset+data.count,estimatedVisits,start:null},{headers})
  }
  throw Error('Counter busy')
 }
