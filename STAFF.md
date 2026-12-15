@@ -37,3 +37,9 @@ Gantikan kandungan Code.gs dalam projek Apps Script admin sedia ada dengan NumSp
 Semak tab NumSphere_FinalExam dalam helaian keputusan pensyarah selepas penghantaran pertama. Lajur G hingga X mengandungi 18 jawapan, Y markah, Z maksimum 100 dan AA hingga AD pautan lampiran. Tab NumSphere_Results kekal untuk Quiz. Fail jawapan menggunakan folder kelas yang sama. Uji dahulu dengan rekod tanpa maklumat pelajar sebenar.
 
 Setiap bahagian menerima markah penuh untuk pilihan tepat atau sifar. Tiada markah separa. Masa dua jam ialah panduan latihan. Skema latihan dijana secara berasingan, tanpa skema rasmi.
+
+## Kaunter lawatan
+
+Total visits mengira sesi pelayar pada halaman pelajar. Kuki sementara tamat selepas 30 minit tanpa halaman baharu dimuatkan. Kaunter tidak menyimpan alamat IP atau identiti pelajar. Bilangan sesi ialah anggaran dan boleh dipengaruhi oleh sekatan kuki atau pelayar automatik.
+
+Kaunter bermula dengan lawatan pertama yang direkodkan. Tarikh mula dipaparkan mengikut waktu Malaysia. Jika jumlah sesi dari tarikh pelancaran hingga sebelum kaunter diaktifkan dapat disahkan, tetapkan NUMSPHERE_PRIOR_VISITS dalam Netlify Functions bagi Production kepada jumlah sejarah itu sahaja (integer tanpa koma) dan deploy semula. Gunakan kiraan sesi yang setara. Elakkan jumlah paparan halaman, jumlah penghantaran atau julat tarikh bertindih. Nilai sejarah ditambah semasa paparan tanpa mengubah kiraan langsung.
