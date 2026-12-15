@@ -78,6 +78,8 @@ function openRegistry(){
  <label>Pautan folder Google Drive<input type="url" id="folder" required></label>
  <label>Pautan Google Sheet keputusan<input type="url" id="sheet" required></label>
  <label><input id="active" type="checkbox" checked> Aktif</label>
+ <button type="button" id="check" style="background:#006962">Semak akses</button>
+ <div id="report" role="status" style="white-space:pre-line;overflow-wrap:anywhere;margin-bottom:12px"></div>
  <button id="save">Simpan dan selaraskan</button></form>
  <div id="remove" hidden>
  <button type="button" id="one" style="background:#96322c">Padam kelas ini</button>
@@ -89,7 +91,7 @@ function openRegistry(){
  const el=id=>document.getElementById(id)
  let rows=[]
  function busy(value){
-  for(const k of ['one','all','record','save'])el(k).disabled=value
+  for(const k of ['one','all','record','save','check'])el(k).disabled=value
  }
  function removeRows(all){
   const id=el('record').value
@@ -116,12 +118,23 @@ function openRegistry(){
  el('record').onchange=()=>{
   const r=rows.find(x=>x.id===el('record').value)
   el('remove').hidden=!r
+  el('report').textContent=''
   el('form').reset()
   if(!r)return
   el('name').value=r.name;el('group').value=r.className;el('email').value=r.email
   el('folder').value='https://drive.google.com/drive/folders/'+r.answerFolderId
   el('sheet').value='https://docs.google.com/spreadsheets/d/'+r.resultSheetId+'/edit'
   el('active').checked=r.active
+ }
+ el('form').oninput=()=>{el('report').textContent=''}
+ el('check').onclick=()=>{
+  busy(true);el('msg').textContent='';el('report').textContent='Menyemak…'
+  const values=()=>['email','folder','sheet'].map(k=>el(k).value.trim())
+  const input=values()
+  google.script.run.withFailureHandler(e=>{el('report').textContent='';fail(e)}).withSuccessHandler(report=>{
+   busy(false)
+   el('report').textContent=JSON.stringify(input)===JSON.stringify(values())?report:'Pautan atau e-mel berubah. Semak semula.'
+  }).checkAccess({email:input[0],folder:input[1],sheet:input[2]})
  }
  el('form').onsubmit=e=>{
   e.preventDefault()
@@ -134,27 +147,62 @@ function openRegistry(){
  </script>`)
  SpreadsheetApp.getUi().showSidebar(html.setTitle('NumSphere · Pensyarah dan kelas'))
 }
-function allowedFile_(file,email){
- const me=Session.getEffectiveUser().getEmail()
- if(file.isTrashed()||file.getSharingAccess()!==DriveApp.Access.PRIVATE||file.getOwner()?.getEmail().toLowerCase()!==email||
-  [...file.getEditors(),...file.getViewers()].some(u=>![me.toLowerCase(),email].includes(u.getEmail().toLowerCase()))||
-  (me.toLowerCase()!==email&&!file.getEditors().some(u=>u.getEmail()===me)))
-  throw Error('Semak pemilik. Hadkan perkongsian kepada pemilik dan admin sebagai Editor.')
+function destinationId_(text,folder){
+ const url=String(text||'').trim().replace(/[\u200B-\u200D\uFEFF]/g,'')
+ const pattern=folder? /^https:\/\/drive\.google\.com\/drive\/(?:u\/\d+\/)?folders\/([\w-]+)(?:[/?#]|$)/ : /^https:\/\/docs\.google\.com\/spreadsheets\/(?:u\/\d+\/)?d\/([\w-]+)(?:[/?#]|$)/
+ return url.match(pattern)?.[1]
+}
+function accessItem_(id,email,folder){
+ const label=folder?'Folder Drive':'Google Sheet keputusan'
+ const me=Session.getEffectiveUser().getEmail().toLowerCase()
+ const fail=reason=>{throw Error(label+' — '+reason)}
+ if(!id)fail('Salin pautan penuh melalui Share → Copy link.')
+ if(!folder&&id===props().getProperty('book'))fail('Gunakan helaian keputusan berasingan.')
+ let file,owner,editors,viewers,access,trashed
+ try{
+  file=folder?DriveApp.getFolderById(id):DriveApp.getFileById(id)
+  trashed=file.isTrashed()
+  owner=file.getOwner()?.getEmail().toLowerCase()
+  editors=file.getEditors().map(u=>u.getEmail().toLowerCase())
+  viewers=file.getViewers()
+  access=file.getSharingAccess()
+ }catch(e){fail('Google tidak dapat membaca item atau kebenarannya melalui '+me+'. Buka pautan yang sama dengan akaun itu dan semak akses Editor.')}
+ if(trashed)fail('Item berada dalam Trash.')
+ if(!owner)fail('Gunakan My Drive dengan pemilik individu.')
+ if(owner!==email)fail('E-mel pemilik tidak sepadan dengan borang.')
+ if(me!==owner&&!editors.includes(me))fail('Tetapkan '+me+' sebagai Editor pada item ini.')
+ if(access!==DriveApp.Access.PRIVATE||viewers.length||editors.some(e=>e!==me&&e!==owner))fail('Gunakan Restricted dengan pemilik dan admin sahaja.')
+ if(folder)return file
+ try{return SpreadsheetApp.openById(id)}
+ catch(e){fail('Pastikan fail ialah Google Sheets asli dan boleh dibuka oleh '+me+'.')}
+}
+function checkAccess(d){
+ admin_()
+ const email=d.email.trim().toLowerCase()
+ if(!/^\S+@\S+\.\S+$/.test(email))throw Error('Isi e-mel pemilik dahulu.')
+ const lines=['Akaun admin — '+Session.getEffectiveUser().getEmail()]
+ for(const folder of [true,false]){
+  try{
+   const id=destinationId_(folder?d.folder:d.sheet,folder)
+   const item=accessItem_(id,email,folder)
+   lines.push('✓ '+(folder?'Folder Drive':'Google Sheet keputusan')+' — '+item.getName())
+  }catch(e){lines.push('✗ '+e.message)}
+ }
+ return lines.join('\n')
 }
 function destination_(r){
- if(r.resultSheetId===props().getProperty('book'))throw Error('Gunakan helaian keputusan berasingan.')
- const folder=DriveApp.getFolderById(r.answerFolderId)
- allowedFile_(folder,r.email)
- allowedFile_(DriveApp.getFileById(r.resultSheetId),r.email)
- return {folder,tab:nsTab_(SpreadsheetApp.openById(r.resultSheetId),true)}
+ const folder=accessItem_(r.answerFolderId,r.email,true)
+ const book=accessItem_(r.resultSheetId,r.email,false)
+ try{return {folder,tab:nsTab_(book,true)}}
+ catch(e){throw Error('Google Sheet keputusan — gagal menyediakan tab NumSphere_Results. '+e.message)}
 }
 function saveRecord(d){
  const lock=LockService.getScriptLock();lock.waitLock(30000)
  try{
   const t=table_(),rows=rows_(t),index=rows.findIndex(r=>r.id===d.record),old=rows[index]
   const email=d.email.toLowerCase()
-  const answerFolderId=d.folder.match(/^https:\/\/drive\.google\.com\/drive\/(?:u\/\d+\/)?folders\/([\w-]+)/)?.[1]
-  const resultSheetId=d.sheet.match(/^https:\/\/docs\.google\.com\/spreadsheets\/(?:u\/\d+\/)?d\/([\w-]+)/)?.[1]
+  const answerFolderId=destinationId_(d.folder,true)
+  const resultSheetId=destinationId_(d.sheet,false)
   if(!answerFolderId||!resultSheetId||!/^\S+@\S+\.\S+$/.test(email)||[d.name,d.group,email].some(x=>!x||x.length>100||/^[=+@-]/.test(x)))throw Error('Semak nama, e-mel, kelas dan pautan.')
   if(d.record&&(!old||old.active==='PADAM'))throw Error('Buka semula panel.')
   if(rows.some(r=>r.active!=='PADAM'&&r.id!==d.record&&r.email===email&&r.className.toLowerCase()===d.group.toLowerCase()))throw Error('Kelas sudah wujud.')
