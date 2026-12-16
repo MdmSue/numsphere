@@ -83,6 +83,51 @@ function tick(){
  const left=Math.ceil((state.started+(test?3600000:final?7200000:900000)-Date.now())/1000)
  $('time').textContent=left<=0?'Time up · Finish your practice':Math.floor(left/60)+':'+String(left%60).padStart(2,'0')
 }
+const savedKey='numsphere.lecturerStudents.v1'
+let available=[]
+function savedProfiles(){
+ try{
+  const list=JSON.parse(localStorage.getItem(savedKey)||'[]')
+  return list.filter(r=>r&&['classId','reg','name'].every(k=>typeof r[k]==='string'&&r[k].trim()))
+ }catch{return []}
+}
+const sameStudent=(a,b)=>a.classId===b.classId&&a.reg.toUpperCase().replaceAll(' ','')===b.reg.toUpperCase().replaceAll(' ','')
+function storeProfile(person,forget=false){
+ const list=savedProfiles().filter(r=>!sameStudent(r,person))
+ if(!forget)list.push({classId:person.classId,name:person.name,reg:person.reg})
+ try{localStorage.setItem(savedKey,JSON.stringify(list));return true}
+ catch{return false}
+}
+function loadNames(groups){
+ const classes=new Map(groups.map(g=>[g.id,g.group]))
+ available=savedProfiles().filter(r=>classes.has(r.classId)).sort((a,b)=>a.name.localeCompare(b.name))
+ const menu=$('savedStudent')
+ menu.replaceChildren(new Option('Choose your name',''))
+ available.forEach((r,n)=>{
+  const duplicate=available.some(x=>x!==r&&x.name.toUpperCase()===r.name.toUpperCase()&&x.classId===r.classId)
+  menu.add(new Option(r.name+' · '+classes.get(r.classId)+(duplicate?' · …'+r.reg.slice(-4):''),String(n)))
+ })
+ menu.add(new Option('Enter new student details','new'))
+ $('savedLabel').hidden=!available.length
+ menu.value=available.length?'':'new'
+ menu.onchange()
+}
+$('savedStudent').onchange=()=>{
+ message()
+ const choice=$('savedStudent').value
+ const person=available[choice]
+ $('newStudent').hidden=choice!=='new'
+ $('knownStudent').hidden=!person
+ $('student').value=$('reg').value=''
+ $('group').value=person?person.classId:$('group').options[0]?.value||''
+ $('knownClass').textContent=person?'Class · '+$('group').selectedOptions[0].text:''
+}
+$('forgetStudent').onclick=()=>{
+ const person=available[$('savedStudent').value]
+ if(!person||!confirm('Forget this name on this browser? Submitted records will stay unchanged.'))return
+ if(!storeProfile(person,true))return message('Unable to remove this profile. Check browser storage.')
+ $('lecturer').onchange()
+}
 async function start(resume){
  access=!$('lecturer').value && Boolean($('accessNumber').value.trim())
  if(access){
@@ -98,12 +143,15 @@ async function start(resume){
  }else key=regularKey
  message()
  const lecturer=access?'':$('lecturer').value
- const classId=lecturer?$('group').value:''
+ if(lecturer&&!$('savedStudent').value)return message('Choose your name or enter new student details.')
+ const saved=lecturer?available[$('savedStudent').value]:null
+ const classId=lecturer?(saved?.classId||$('group').value):''
  if(lecturer&&!roster.some(r=>r.lecturer===lecturer&&r.id===classId))return message('Please choose your class.')
  if(!access)profile={classId}
  if(classId){
-  Object.assign(profile,{name:$('student').value.trim(),reg:$('reg').value.trim()})
+  Object.assign(profile,saved?{name:saved.name,reg:saved.reg}:{name:$('student').value.trim(),reg:$('reg').value.trim()})
   if(!profile.name||!profile.reg||!/^[a-zA-Z0-9 -]+$/.test(profile.reg))return message('Enter your name and registration number.')
+  if(!saved&&$('rememberStudent').checked&&!storeProfile(profile))message('Browser storage unavailable. You can continue without saving your details.')
   $('destination').textContent='Send to '+$('lecturer').selectedOptions[0].text+' · '+$('group').selectedOptions[0].text
  }else if(!access){
   let guest=crypto.randomUUID()
@@ -355,6 +403,7 @@ $('lecturer').onchange=()=>{
  if(groups.length>1)$('group').add(new Option('Choose your class',''))
  for(const r of groups)$('group').add(new Option(r.group,r.id))
  $('group').disabled=groups.length===1
+ loadNames(groups)
 }
 $('begin').onclick=()=>start(false)
 $('resume').onclick=()=>start(true)

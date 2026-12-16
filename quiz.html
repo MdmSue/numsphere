@@ -36,9 +36,18 @@ body.exam #tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4
 <small id="accessHint">Enter your number to save your score in My records and share it with the NumSphere admin. Use your own browser profile and keep its site data. Leave blank to practise without saving a personal record.</small>
 <a class="link" style="display:inline-block;margin-top:12px" href="student.html">View my records</a></div>
 <div id="identity" hidden>
+<label id="savedLabel" hidden>Student name<select id="savedStudent"></select></label>
+<div id="knownStudent" hidden>
+<small id="knownClass"></small>
+<button type="button" id="forgetStudent">Forget on this device</button>
+</div>
+<div id="newStudent">
 <label>Class<select id="group"></select></label>
 <label>Full name<input id="student" maxlength="90" autocomplete="name"></label>
-<label>Registration number<input id="reg" maxlength="40"></label>
+<label>Registration number<input id="reg" maxlength="40" autocomplete="off"></label>
+<label><input type="checkbox" id="rememberStudent" checked> Remember my details on this browser</label>
+<small>On a shared device, uncheck this box. Anyone using this browser profile can select a saved name.</small>
+</div>
 
 <p>Your lecturer will receive your name, registration number, choices, score and attached files.</p>
 </div>
