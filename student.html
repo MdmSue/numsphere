@@ -12,13 +12,16 @@
 <small>The NumSphere administrator receives your records. Student Access does not send files to a lecturer.</small>
 </section>
 <div id="workspace" hidden>
-<div class="row"><button id="records">My records</button><button id="prepare">Final Exam diagnosis</button><button id="exit">Close records</button></div>
+<div class="row"><button id="records">My records</button><button id="prepare">Final Exam diagnosis</button><button class="primary" id="play">Nubo Practice</button><button id="exit">Close records</button></div>
 <section id="history"><h2>Student Access · Assessments</h2>
 <form id="choose"><label>Choose a set<select id="sets"></select></label><button class="primary">Open set →</button></form>
 <div id="attempts"></div><h2>Final Exam · First diagnosis</h2><div id="baseline"></div>
 <h2>Nubo · Training history</h2><div id="games"></div>
-<details><summary>Topic badges</summary>Waiting for approved mastery criteria.<div id="badges"></div></details>
+<div id="badges"></div>
 </section>
+<section id="arcade" hidden>
+<label>Final Exam<select id="gameSet"></select></label>
+<div id="topics"></div></section>
 <section id="learn" hidden><label>Final Exam<select id="session"></select></label>
 <label>Part<select id="part"></select></label>
 <div class="row"><button id="back">← Previous</button><button id="next">Next →</button><button id="review">Review</button></div>

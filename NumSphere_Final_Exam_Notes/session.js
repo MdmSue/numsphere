@@ -21,7 +21,7 @@ if(slot){
    part.setAttribute('aria-label','Final Exam part')
    part.style.cssText='padding:9px;border-radius:10px;margin-left:6px;font:16px system-ui;color:#10396d'
    for(const [label] of finals[session])if(label.startsWith(topic))part.add(new Option(label,label))
-   const base=link.href
+   const base=link.href+'&play=1'
    part.onchange=()=>{link.href=base+'&part='+encodeURIComponent(part.value)}
    part.onchange()
    link.textContent='Start Practice'

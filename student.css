@@ -26,3 +26,13 @@ body.exam #tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4
 #activity .formula{font-size:clamp(1rem,3.6vw,1.45rem)}
 #activity .grid button{min-width:0}
 @media(max-width:430px){#activity .formula{font-size:1rem}.stage{flex-wrap:wrap}}
+.topicCards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:15px}
+.topicCards article{margin:0;min-width:0;background:linear-gradient(145deg,#fff,#edf7ff);border:1px solid #bee4f5;border-top:4px solid #18bcb3;padding:16px}
+.topicCards h3{font-size:1.2rem}
+.topicCards .stageChoice{width:100%;margin-top:10px;text-align:left;background:white}
+.topicCards progress{display:block;width:100%;height:10px;accent-color:#008e8a}
+.topicCards select{margin-top:18px}
+.topicCards .primary{width:100%}
+#activity .reward{background:#fff1cc;color:#764600;padding:12px;border-radius:14px;font-weight:700}
+#activity>button{margin-right:8px}
+#activity details{padding:0 12px;background:#e3f5ff;border-radius:12px}

@@ -5,6 +5,7 @@ function onOpen(){
  SpreadsheetApp.getUi().createMenu('NumSphere')
   .addItem('1. Kunci Netlify','setupKey')
   .addItem('2. Pensyarah dan kelas','openRegistry')
+  .addItem('Ringkasan Nubo','refreshNubo')
   .addItem('Selaraskan sekarang','runRegistry').addToUi()
 }
 function admin_(){
@@ -316,7 +317,7 @@ function runRegistry(){
 function syncStudents_(book){
  const columns=['Receipt','Timestamp','Registration','Access','Assessment','Part','Stage','Answer','Score','Maximum','Reward']
  const tabs={StudentAccess:['Assessment'],FinalDiagnosis:['Diagnosis'],NuboProgress:['Warm-up','Practice','Final Challenge']}
- const {rows}=call_('studentRows',{})
+ const {rows,topics}=call_('studentRows',{})
  const receipts=[]
  for(const [name,stages] of Object.entries(tabs)){
   const batch=rows.filter(r=>stages.includes(r.stage))
@@ -344,4 +345,72 @@ function syncStudents_(book){
   SpreadsheetApp.flush()
   call_('studentAck',{receipts})
  }
+ if(topics)summaryNubo_(book,topics,false)
+}
+
+// Derived report only. Never edit the NuboProgress log.
+function refreshNubo(){
+ const lock=LockService.getScriptLock()
+ lock.waitLock(30000)
+ try{
+  const book=admin_()
+  summaryNubo_(book,call_('studentRows',{}).topics,true)
+ }finally{lock.releaseLock()}
+}
+function summaryNubo_(book,topics,force){
+ const log=book.getSheetByName('NuboProgress')
+ if(!log||log.getLastRow()<2||!Array.isArray(topics))return
+ const count=log.getLastRow()-1
+ const version=JSON.stringify([count,topics])
+ const name='NuboSummary'
+ const existing=book.getSheetByName(name)
+ if(existing&&!force&&props().getProperty('nuboSummary')===version)return
+ const head=['Assessment','Topic','Part','Stage','Students','Attempts','Correct','Accuracy','Stars','Improved attempts','Mastery badges']
+ if(existing&&existing.getLastRow()&&JSON.stringify(existing.getRange(1,1,1,head.length).getValues()[0])!==JSON.stringify(head))
+  throw Error('Nama NuboSummary telah digunakan. Semak helaian admin.')
+ const groups=new Map()
+ for(const r of log.getRange(2,1,count,11).getValues()){
+  const [,date,reg,,assessment,part,stage,,score,,reward]=r
+  const t=topics[Number(String(part)[0])-1]
+  if(!t||!reg||!['Warm-up','Practice','Final Challenge'].includes(stage))continue
+  const correct=Number(score)>0,improved=String(reward).includes('Improvement')
+  for(const [label,level] of [['All','All'],['All',stage],[part,stage]]){
+   const key=JSON.stringify([assessment,t.name,label,level])
+   if(!groups.has(key))groups.set(key,{assessment,t,label,level,students:new Set(),total:0,right:0,stars:0,improved:0,latest:new Map()})
+   const g=groups.get(key)
+   g.students.add(reg)
+   g.total++
+   g.right+=Number(correct)
+   g.improved+=Number(improved)
+   g.stars+=1+Number(correct)+Number(improved)
+   if(stage==='Final Challenge'&&level==='All'){
+    if(!g.latest.has(reg))g.latest.set(reg,new Map())
+    const last=g.latest.get(reg)
+    if(!last.has(part)||last.get(part).date<=date)last.set(part,{date,correct})
+   }
+  }
+ }
+ const output=[head]
+ for(const key of [...groups.keys()].sort()){
+  const g=groups.get(key)
+  let badges=''
+  if(g.level==='All'){
+   badges=Number.isFinite(g.t.mastery)?0:'Criteria pending'
+   if(badges===0)for(const last of g.latest.values()){
+    if([...last.values()].filter(x=>x.correct).length*100>=g.t.mastery*last.size)badges++
+   }
+  }
+  output.push([nsSafe_(g.assessment),g.t.name,nsSafe_(g.label),g.level,g.students.size,g.total,g.right,g.right/g.total,g.stars,g.improved,badges])
+ }
+ const tab=existing||book.insertSheet(name)
+ const previous=tab.getLastRow()
+ if(output.length>tab.getMaxRows())tab.insertRowsAfter(tab.getMaxRows(),output.length-tab.getMaxRows())
+ tab.getRange(1,1,output.length,head.length).setValues(output)
+ if(previous>output.length)tab.getRange(output.length+1,1,previous-output.length,head.length).clearContent()
+ tab.setFrozenRows(1)
+ tab.getRange(1,1,1,head.length).setBackground('#10396d').setFontColor('#ffffff').setFontWeight('bold')
+ if(output.length>1)tab.getRange(2,8,output.length-1,1).setNumberFormat('0.0%')
+ if(!existing){tab.setColumnWidth(1,310);tab.setColumnWidths(2,3,155);tab.setColumnWidths(10,2,160)}
+ SpreadsheetApp.flush()
+ props().setProperty('nuboSummary',version)
 }
