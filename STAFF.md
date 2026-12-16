@@ -43,3 +43,7 @@ Setiap bahagian menerima markah penuh untuk pilihan tepat atau sifar. Tiada mark
 Total visits mengira sesi pelayar pada halaman pelajar. Kuki sementara tamat selepas 30 minit tanpa halaman baharu dimuatkan. Kaunter tidak menyimpan alamat IP atau identiti pelajar. Bilangan sesi ialah anggaran dan boleh dipengaruhi oleh sekatan kuki atau pelayar automatik.
 
 Jumlah paparan termasuk anggaran 80 lawatan sebelum kaunter diaktifkan. Anggaran ini tidak disimpan dalam kiraan langsung. Biarkan NUMSPHERE_PRIOR_VISITS kosong untuk mengelakkan pengiraan berganda bagi tempoh tersebut.
+
+### Final Exam · Session II 2025/2026
+
+Replace Code.gs in the NumSphere master spreadsheet with NumSphereAdmin.gs.txt, save and reload the spreadsheet. Run NumSphere → Selaraskan sekarang. Both sessions use the same 18 answer columns in NumSphere_FinalExam. Filter by assessment to separate the sessions. Existing registrations and keys are unchanged.

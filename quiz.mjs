@@ -1,9 +1,11 @@
-import {exam,finalId} from './lib/final.mjs'
+import {finals,isFinal} from './lib/final.mjs'
 import {submissionPolicy,papers,marks as quizMarks,title,options} from './lib/papers.mjs'
 const $=id=>document.getElementById(id)
 const params=new URLSearchParams(location.search)
 const id=params.get('set')
-const final=id===finalId
+const final=isFinal(id)
+const exam=finals[id]
+const session25=id==='fe25-1'
 const marks=final?exam.map(q=>q[1]):quizMarks
 const count=marks.length
 const policy=submissionPolicy(final?'final':'quiz',count)
@@ -15,7 +17,7 @@ if(final){
  document.title='Final Exam · NumSphere'
  $('start').querySelector('h2').textContent='4 questions · 18 parts · 100 marks · 2 hours'
  $('begin').textContent='Begin Final Exam →'
- $('start').querySelector('p').textContent='Objective practice · 4 November 2026. Choose any parts to practise. Answer at least one, then tap Review to submit. Unanswered parts earn 0 marks. Your score is always out of 100. Use the whiteboard and download your working as a PDF. The timer is a guide.'
+ $('start').querySelector('p').textContent='Objective practice · '+(session25?'2 May 2026':'4 November 2026')+'. Choose any parts to practise. Answer at least one, then tap Review to submit. Unanswered parts earn 0 marks. Your score is always out of 100. Use the whiteboard and download your working as a PDF. The timer is a guide.'
 }
 const endpoint='/.netlify/functions/quiz'
 const letters='ABCD',key='numsphere.practice.v1.'+id
@@ -94,6 +96,10 @@ function navigation(){
  }
  item($('tabs'),'button','Review',review).classList.toggle('active',index===count)
 }
+const figure25=`<svg viewBox="0 0 300 215" role="img" aria-label="Figure 3(c). Area under the parabola from −6 to 0 above the x-axis.">
+ <path d="M40 180 Q142 -126 244 180Z" fill="#b5edf5" stroke="#103465" stroke-width="2"/>
+ <path d="M12 180H284 M244 198V8" stroke="#103465" stroke-width="2"/>
+ <g font-size="16" fill="#103465"><text x="29" y="201">−6</text><text x="248" y="201">0</text><text x="282" y="174">x</text><text x="252" y="20">y</text></g></svg>`
 const figure=`<svg viewBox="0 0 300 215" role="img" aria-label="Figure 3(c). Shaded region above the parabola between x = −2 and x = 2, below the x-axis">
 <path d="M70 55 Q150 311 230 55Z" fill="#83e1df"/>
 <path d="M55 2.5 Q150 363.5 245 2.5" fill="none" stroke="#104677" stroke-width="2.5"/>
@@ -105,13 +111,17 @@ function questionText(i,html=false){
  if(final){
   const [, ,prompt,plain]=exam[i]
   if(!html)return [prompt,plain]
+  if(session25 && i<5){
+   const group=(a,b)=>'<span class="grouped"><span>(</span>'+fraction(a,b)+'<span>)</span></span>'
+   return [prompt,limit(['3','4','5','−∞','+∞'][i])+['4x²','(x² − 3)',group('2x² − 3','x − 2'),'3x²(x + 5)',group('6x + 5','x + 3')][i]]
+  }
   const fractions=[['x² − 7x + 10','x − 5'],['x − 3','√<span class="root">x + 6</span> − 3'],['7x² + 1','x² + 2x − 3']]
   if(i<5){
    const arg=i===0?'5(x³ − 7)':i===1?'⁵√<span class="root">8x²</span>':'<span class="grouped"><span>(</span>'+fraction(...fractions[i-2])+'<span>)</span></span>'
    return [prompt,limit(['3','−2','5','3','∞'][i])+arg]
   }
   const formula=plain.replace('3/x²',fraction('3','x²')).replace('√(2x + 3)','√<span class="root">2x + 3</span>').replace(/e([²³]?)ˣ/g,(_,n)=>'<i>e</i><sup>'+(n==='²'?'2':n?'3':'')+'x</sup>')
-  return [prompt,formula+(i===14?figure:'')]
+  return [prompt,formula+(i===14?(session25?figure25:figure):'')]
  }
  const [a,b,c,point,factor]=papers[id][i]
  if(i){
@@ -222,11 +232,19 @@ async function pdf(){
   const lines=[title(id),profile.classId?profile.name+' · '+profile.reg:'Independent Practice','Question '+label(i)+' · '+marks[i]+' marks',...questionText(i),'Selected answer: '+selected(i),'Working']
   lines.forEach((line,j)=>c.fillText(line,50,150+j*66,final&&i===14?850:1100))
   if(final&&i===14){
+   if(session25){
+    c.save();c.translate(920,310);c.scale(.75,.75)
+    c.fillStyle='#ccecf6';c.strokeStyle='#103465';c.lineWidth=3
+    c.beginPath();c.moveTo(40,180);c.quadraticCurveTo(142,-126,244,180);c.fill()
+    c.moveTo(12,180);c.lineTo(284,180);c.moveTo(244,198);c.lineTo(244,8);c.stroke()
+    c.font='22px sans-serif';c.fillStyle='#103465';c.fillText('−6',27,205);c.fillText('0',250,205);c.fillText('x',282,174);c.fillText('y',252,22);c.restore()
+   }else{
    c.save();c.translate(920,310);c.scale(.75,.75)
    c.fillStyle='#ccecf6';c.beginPath();c.moveTo(70,55);c.quadraticCurveTo(150,311,230,55);c.fill()
    c.strokeStyle='#103465';c.lineWidth=3;c.beginPath();c.moveTo(55,2.5);c.quadraticCurveTo(150,363.5,245,2.5)
    c.moveTo(20,55);c.lineTo(280,55);c.moveTo(150,0);c.lineTo(150,199);c.stroke()
    c.font='22px sans-serif';c.fillStyle='#103465';c.fillText('−2',34,81);c.fillText('2',240,81);c.fillText('x',282,58);c.fillText('y',158,20);c.restore()
+   }
   }
   c.save();c.translate(50,610);c.scale(11/12,11/12);paint(c,i);c.restore()
   c.strokeStyle='#a8cce6';c.strokeRect(50,610,1100,880)
@@ -288,7 +306,7 @@ $('submit').onclick=async()=>{
   })
   if(final){
    const guide=item(root,'a','Worked solutions (PDF) ↗')
-   guide.href='FE-2026-2027-Guide.pdf';guide.target='_blank';guide.rel='noopener'
+   guide.href=session25?'FE-2025-2026-Guide.pdf':'FE-2026-2027-Guide.pdf';guide.target='_blank';guide.rel='noopener'
    guide.style.display='block';guide.style.margin='18px 0'
   }
   item(root,'button','Try again',()=>location.reload())

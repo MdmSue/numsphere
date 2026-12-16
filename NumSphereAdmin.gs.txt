@@ -279,7 +279,7 @@ function runRegistry(){
     const row=call_('get',{item,route})
     if(row.skip)continue
     const {folder,tab:quizTab}=destination_(r)
-    const final=row.id==='fe26-1'
+    const final=row.id==='fe26-1'||row.id==='fe25-1'
     if(row.answers.length!==(final?18:3))throw Error('Bilangan jawapan tidak sepadan.')
     const tab=final?nsTab_(SpreadsheetApp.openById(r.resultSheetId),true,true):quizTab
     const scoreIndex=6+row.answers.length,maximum=final?100:10

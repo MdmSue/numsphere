@@ -1,4 +1,4 @@
-import {finalId} from '../../lib/final.mjs'
+import {isFinal} from '../../lib/final.mjs'
 import {exportWork} from '../shared/google.mjs'
 import {classes,allowed} from '../shared/staff.mjs'
 import {getStore} from '@netlify/blobs'
@@ -62,7 +62,7 @@ export async function handle(req,store){
   return json(rows.sort((a,b)=>b.time-a.time))
  }
  if(body.action!=='submit'||!Object.hasOwn(papers,body.id)||!checkFiles(body.files))return fail('Check the set and attachments (3.5 MB total).')
- const final=body.id===finalId
+ const final=isFinal(body.id)
  if(final&&body.classId&&!directory)return fail('Final Exam submissions require a registered Google Sheets class.',403)
  let result
  try{result=grade(body.id,body.answers)}
