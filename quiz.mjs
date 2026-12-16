@@ -36,7 +36,7 @@ let access=false,key=regularKey
 function switchAccess(){
  access=!access
  $('accessSwitch').setAttribute('aria-pressed',String(access))
- $('accessSwitch').textContent=access?'← Lecturer / Independent Practice':'Student Access · No registered lecturer'
+ $('accessSwitch').textContent=access?'← Registered Lecturer / Independent Practice':'Switch to Student Access'
  $('regular').hidden=access
  $('accessForm').hidden=!access
  $('resume').hidden=access||!sessionStorage.getItem(regularKey)
