@@ -33,19 +33,9 @@ if(test){
 const endpoint='/.netlify/functions/quiz'
 const letters='ABCD',regularKey='numsphere.practice.v1.'+id
 let access=false,key=regularKey
-function switchAccess(){
- access=!access
- $('accessSwitch').setAttribute('aria-pressed',String(access))
- $('accessSwitch').textContent=access?'← Independent Practice':'Switch to Student Access'
- $('regular').hidden=access
- $('accessForm').hidden=!access
- $('resume').hidden=access||!sessionStorage.getItem(regularKey)
- message()
-}
-$('accessSwitch').onclick=switchAccess
 window.addEventListener('pageshow',e=>{if(e.persisted&&access)location.reload()})
 if(params.get('access')==='student'){
- switchAccess()
+
  try{
   const handoff=JSON.parse(sessionStorage.getItem('ns.open.'+id))
   sessionStorage.removeItem('ns.open.'+id)
@@ -78,7 +68,7 @@ async function directory(){
    const groups=roster.filter(c=>c.lecturer===r.lecturer).map(c=>c.group)
    $('lecturer').add(new Option(r.name+(duplicate?' · '+groups.join(', '):''),r.lecturer))
   }
-  $('availability').textContent=roster.length?'Choose your lecturer to submit your answers and working. If your lecturer is not listed, use Student Access to save results or Independent Practice to practise without a record.':'No lecturers are listed yet. Use Student Access to save results or Independent Practice to download your working only.'
+  $('availability').textContent=roster.length?'Choose your lecturer to submit your answers and working. If your lecturer is not listed, choose Independent Practice.':'No lecturers are listed yet. Choose Independent Practice to continue.'
 
  }catch{
   $('availability').textContent='The lecturer list could not load. Refresh the page to try again or choose Independent Practice.'
@@ -94,6 +84,7 @@ function tick(){
  $('time').textContent=left<=0?'Time up · Finish your practice':Math.floor(left/60)+':'+String(left%60).padStart(2,'0')
 }
 async function start(resume){
+ access=!$('lecturer').value && Boolean($('accessNumber').value.trim())
  if(access){
   $('start').inert=true
   try{
@@ -101,7 +92,7 @@ async function start(resume){
    const {auth}=await openAccess($('accessNumber').value)
    key=regularKey+'.student.'+auth.proof.slice(0,24)
    profile={classId:'',access:true,...auth}
-   if(sessionStorage.getItem(key))resume=confirm('Resume your saved Student Access draft? Cancel starts a new attempt.')
+   if(sessionStorage.getItem(key))resume=confirm('Resume your saved Independent Practice draft? Cancel starts a new attempt.')
   }catch(e){return message(e.message)}
   finally{$('start').inert=false}
  }else key=regularKey
@@ -259,7 +250,7 @@ async function pdf(){
   c.fillStyle='#103465';c.font='bold 38px sans-serif'
   c.fillText('NumSphere · DBM30243 · Numerical Analysis',50,82)
   c.font='32px sans-serif'
-  const lines=[title(id),profile.classId?profile.name+' · '+profile.reg:profile.access?'Student Access · '+profile.reg:'Independent Practice','Question '+label(i)+' · '+marks[i]+' marks',...questionText(i),'Selected answer: '+selected(i),'Working']
+  const lines=[title(id),profile.classId?profile.name+' · '+profile.reg:profile.access?'Independent Practice · '+profile.reg:'Independent Practice','Question '+label(i)+' · '+marks[i]+' marks',...questionText(i),'Selected answer: '+selected(i),'Working']
   lines.forEach((line,j)=>c.fillText(line,50,150+j*66,final&&i===14?850:1100))
   if(final&&i===14){
    if(session25){
@@ -324,7 +315,7 @@ $('submit').onclick=async()=>{
   $('quiz').hidden=true
   const root=$('results');root.hidden=false
   item(root,'h2','Your score · '+result.score+' / '+total)
-  item(root,'small',profile.access?'Student Access · Saved to your records':offline?'Local practice only. No submission recorded.':result.receipt?'Sent to your lecturer · Receipt '+result.receipt:'Independent Practice · No answers sent to a lecturer')
+  item(root,'small',profile.access?'Independent Practice · Saved to your records':offline?'Local practice only. No submission recorded.':result.receipt?'Sent to your lecturer · Receipt '+result.receipt:'Independent Practice · No answers sent to a lecturer')
   if(profile.access){
    item(root,'a','View my records').href='student.html'
    item(root,'button','Close records',()=>location.replace('./#sessions'))
@@ -348,7 +339,14 @@ $('submit').onclick=async()=>{
  }catch(error){message(error.message||'Submission failed. Please retry.')}
  finally{$('quiz').inert=false}
 }
+function updateResume(){
+ try{$('resume').hidden=(!$('lecturer').value&&Boolean($('accessNumber').value.trim()))||!sessionStorage.getItem(regularKey)}
+ catch{$('resume').hidden=true}
+}
+$('accessNumber').oninput=updateResume
 $('lecturer').onchange=()=>{
+ $('accessForm').hidden=Boolean($('lecturer').value)
+ updateResume()
  message()
  const lecturer=$('lecturer').value
  $('identity').hidden=!lecturer
@@ -366,6 +364,6 @@ $('edit').onclick=()=>render(0)
 if(Object.hasOwn(papers,id)){
  $('title').textContent=title(id)
  $('start').hidden=false
- try{$('resume').hidden=!sessionStorage.getItem(key)}catch{}
+ updateResume()
  directory()
 }else message('Choose a quiz from the NumSphere dashboard.')
