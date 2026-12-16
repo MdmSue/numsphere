@@ -135,7 +135,7 @@ async function start(resume){
   try{
    const {openAccess}=await import('./access.mjs')
    const {auth}=await openAccess($('accessNumber').value)
-   key=regularKey+'.student.'+auth.proof.slice(0,24)
+   key=regularKey+'.student.'+auth.reg
    profile={classId:'',access:true,...auth}
    if(sessionStorage.getItem(key))resume=confirm('Resume your saved Independent Practice draft? Cancel starts a new attempt.')
   }catch(e){return message(e.message)}

@@ -1,4 +1,4 @@
-import {owner,append} from '../shared/student.mjs'
+import {practiceId,append} from '../shared/student.mjs'
 import {isTest} from '../../lib/tests.mjs'
 import {isFinal} from '../../lib/final.mjs'
 import {exportWork} from '../shared/google.mjs'
@@ -71,8 +71,8 @@ export async function handle(req,store){
  catch{return fail(final?'Select at least one answer.':'Complete all quiz questions.')}
  const registered=body.classId!==''
  const access=body.access===true
- const user=access?await owner(db,body):null
- if(access&&(!user||registered||body.files.length||typeof body.attempt!=='string'||!/^[a-f0-9-]{36}$/.test(body.attempt)))return fail('Reopen Student Access in your original browser.',403)
+ const user=access?practiceId(body.reg):null
+ if(access&&(!user||registered||body.files.length||typeof body.attempt!=='string'||!/^[a-f0-9-]{36}$/.test(body.attempt)))return fail('Check your registration number and reopen Student Access.',403)
  if(registered){
   if(!r)return fail('This class is no longer available. Please select an active class.',403)
   if(!valid(body.name,90)||!valid(body.reg,40)||!/^[a-zA-Z0-9 -]+$/.test(body.reg))return fail('Check your name and registration number.')

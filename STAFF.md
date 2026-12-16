@@ -60,7 +60,7 @@ After the Netlify deployment, replace Code.gs in the existing private admin spre
 * FinalDiagnosis holds the first submission for each registration number, exam session and exact part label. Filter by Registration, Assessment and Part.
 * NuboProgress contains separate attempts, stage and reward. Effort records an unsuccessful attempt. A correct answer completes a challenge. Improvement means a correct answer following a miss at that stage and part, or a first correct response after a missed diagnosis. These are repeated practice outcomes, not proof of mastery.
 
-The private admin file must remain owner-only. Browser enrolment is first-use, not identity verification. A device secret in the original browser profile is required in addition to entering the same number. Do not use shared profiles. Clearing site data or moving devices prevents automatic recovery. There is no public number-only lookup, reset or import of old class records. Verify identity independently before any manual recovery. Historical submissions stay in their existing destinations.
+The private admin file must remain owner-only. Student Access uses a registration number on any browser. Anyone with that number can see practice results and diagnosis answers and add attempts. This is not verified identity. Lecturer uploads and admin functions remain separate. Drafts and saved lecturer profiles remain local. Existing submitted practice records retain their storage keys.
 
 ### Nubo Galaxy
 

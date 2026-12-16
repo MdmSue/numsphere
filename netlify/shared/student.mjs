@@ -9,13 +9,10 @@ const reply=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Contro
 const invalid=()=>reply({error:'Invalid student request.'},400)
 import {mission} from './galaxy.mjs'
 import {sizes,stages as levels,topics,topicOf} from '../../lib/nubo.mjs'
-export async function owner(db,b){
- const {reg,proof}=b
- if(typeof reg!=='string'||!/^[A-Z0-9][A-Z0-9-]{2,39}$/.test(reg)||typeof proof!=='string'||!/^[a-f0-9]{64}$/.test(proof))return null
- const user=hash('student/'+reg),key='studentOwners/'+user
- const digest=hash(user+proof)
- if(b.action==='open'&&!await db.get(key))await db.set(key,digest,{onlyIfNew:true})
- return await db.get(key)===digest?user:null
+// Practice lookup only. Registration numbers do not authenticate staff or class submissions.
+export function practiceId(reg){
+ if(typeof reg!=='string'||!/^[A-Z0-9][A-Z0-9-]{2,39}$/.test(reg))return null
+ return hash('student/'+reg)
 }
 export async function append(db,user,event,row){
  const receipt=hash(user+'/'+event),path='studentRows/'+user+'/'+receipt
@@ -28,13 +25,17 @@ export async function append(db,user,event,row){
  return stored
 }
 export async function student(db,b){
- const user=await owner(db,b)
- if(!user)return reply({error:'Use the original browser and registration number. If you lost access, contact the administrator.'},403)
+ const user=practiceId(b.reg)
+ if(!user)return reply({error:'Enter a valid registration number.'},403)
  if(b.action==='open'){
   const {blobs}=await db.list({prefix:'studentRows/'+user+'/'})
   const rows=[]
   for(let n=0;n<blobs.length;n+=16)rows.push(...await Promise.all(blobs.slice(n,n+16).map(x=>read(db,x.key))))
-  return reply({rows:rows.filter(Boolean).sort((a,b)=>a.time-b.time)})
+  return reply({rows:rows.filter(Boolean).sort((a,b)=>a.time-b.time).map(r=>{
+   const {id,part,stage,score,max,reward,stars,slot,bank,time,receipt}=r
+   return {id,part,stage,score,max,reward,stars,slot,bank,time,receipt,
+    ...(stage==='Diagnosis'?{answer:r.answer}:{})}
+  })})
  }
  const {id,index,level,answer,attempt,reg}=b
  if(typeof id!=='string'||!isFinal(id)||!Number.isInteger(index)||!finals[id][index]||
