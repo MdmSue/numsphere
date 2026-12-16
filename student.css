@@ -36,3 +36,60 @@ body.exam #tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4
 #activity .reward{background:#fff1cc;color:#764600;padding:12px;border-radius:14px;font-weight:700}
 #activity>button{margin-right:8px}
 #activity details{padding:0 12px;background:#e3f5ff;border-radius:12px}
+/* Nubo Galaxy */
+#arcade,#learn:has(.flight){background:linear-gradient(#eef9ff,#d7ebfc);border-top:0}
+.galaxy,.flight .nuboGuide{
+ color:white;background-color:#07193e;
+ background-image:radial-gradient(ellipse at 90% 20%,#1760aa94,transparent 55%),radial-gradient(ellipse at 10% 100%,#125d8199,transparent 48%),radial-gradient(#fff9 1px,transparent 1.4px),radial-gradient(#73d5ff80 1px,transparent 1.4px);
+ background-size:auto,auto,43px 47px,71px 61px;
+ background-position:center,center,8px 4px,29px 9px;
+ border-radius:22px;padding:clamp(14px,3vw,30px);
+ box-shadow:inset 0 0 0 1px #5adeff7a,0 8px 22px #12385c21
+}
+.galaxy>small{font-weight:750;letter-spacing:1.5px;color:#ffda85;white-space:pre-wrap}
+.galaxy h2{font-size:clamp(2rem,6vw,3.45rem);letter-spacing:-.04em;line-height:1.04;margin:14px 0}
+.nuboGuide{display:flex;align-items:center;gap:12px}
+.nuboGuide img{width:clamp(120px,30%,205px);height:auto;animation:hoverNubo 4.5s ease-in-out infinite;filter:drop-shadow(0 5px 16px #00dff93d)}
+.nuboGuide div{color:#0d294f;background:#f5fcff;border-radius:20px 20px 20px 5px;max-width:540px;flex:1;padding:14px 18px;border-bottom:4px solid #32dcd4}
+.nuboGuide strong{color:#006967;font-size:.76rem;letter-spacing:1px}
+.nuboGuide p{margin:4px 0;font-weight:600;line-height:1.42}
+.orbit{isolation:isolate;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));position:relative;gap:6px;padding-top:12px}
+.orbit:before{content:"";position:absolute;z-index:-1;inset:24% 4% 42%;border:1px dashed #65ebff99;border-radius:50%;transform:rotate(-4deg)}
+.orbit button{display:grid;justify-items:center;align-content:start;gap:5px;background:#061b404d;color:white;padding:12px 2px;border:1px solid transparent;font-size:1rem}
+.orbit button:hover,.orbit button:focus-visible{background:#174b79;border-color:#37deda}
+.orbit small{color:#c0f6ff;font-size:.82rem;overflow-wrap:anywhere}
+.globe{--edge:#054482;--day:#21e7e5;--tilt:-20deg;display:block;position:relative;width:clamp(55px,9vw,86px);aspect-ratio:1;border-radius:50%;margin:7px auto 14px;transform:rotate(var(--tilt));background:radial-gradient(circle at 27% 21%,#fff9 0%,transparent 26%),repeating-linear-gradient(0deg,transparent 0 5%,#ffffff24 6% 10%,transparent 11% 16%),radial-gradient(circle at 35% 28%,var(--day) 8%,var(--edge) 72%,#091b53);box-shadow:inset -8px -6px 14px #020f484d,0 0 23px color-mix(in srgb,var(--day) 50%,transparent)}
+.globe:after{content:"";position:absolute;inset:35% -21%;border-radius:50%;border:3px solid #fdf7ce;border-top-color:transparent;border-left-color:var(--day);box-shadow:0 3px 0 #48ddff55}
+.world1{--day:#ffda6b;--edge:#db512a;--tilt:15deg}
+.world2{--day:#65ffc6;--edge:#047264;--tilt:-32deg}
+.world3{--day:#e6abff;--edge:#5531ae;--tilt:29deg}
+.topicCards .globe{float:right;width:46px;margin:0 12px 8px 10px}
+.topicCards .record{clear:both}
+.topicCards article:focus{outline:3px solid #0a8ebc;outline-offset:-3px}
+.topicCards .stageChoice{border:0;background:#e9f4ff;border-radius:10px 10px 0 0}
+.topicCards progress{appearance:none;border:none;height:6px}
+.topicCards progress::-webkit-progress-bar{background:#d4e6f2}
+.topicCards progress::-webkit-progress-value{background:linear-gradient(90deg,#008ba5,#18d6b2)}
+.flight .nuboGuide{margin:14px 0;padding:12px}
+.flight .nuboGuide img{max-width:146px}
+#activity.flight .formula{background:white;box-shadow:0 4px 12px #1938610b;overflow-wrap:anywhere;white-space:normal;font-variant-numeric:lining-nums}
+#activity.flight>.grid button{background:white;border:2px solid #c4daec}
+#activity.flight>.grid button[aria-pressed=true]{background:#0d416d;border-color:#03cabc}
+.starRoute{display:flex;justify-content:space-evenly;background:linear-gradient(#a2c5de,#a2c5de) center / 56% 2px no-repeat;margin:12px 0}
+.starRoute .lit{background:#ffedc0;color:#774200;border-color:#efb43e}
+.starRoute .current{outline:3px solid #008d9c;outline-offset:2px}
+.flight .reward{animation:earned .55s ease-out}
+@keyframes earned{0%{transform:scale(.94)}60%{transform:scale(1.018)}}
+@keyframes hoverNubo{50%{transform:translateY(-6px) rotate(2deg)}}
+@media(max-width:600px){
+ .orbit{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .orbit:before{inset:10%}
+ .orbit button{background:#06163380}
+ .nuboGuide{flex-direction:column;gap:0}
+ .nuboGuide div{border-radius:15px;padding:12px;width:100%}
+ .nuboGuide img{width:136px}
+ .flight .nuboGuide img{width:102px}
+ .galaxy>small{white-space:normal;letter-spacing:.5px}
+ .flight .row button{flex:1 1 80px;padding:8px 4px}
+}
+@media(prefers-reduced-motion:reduce){.nuboGuide img,.flight .reward{animation:none}}

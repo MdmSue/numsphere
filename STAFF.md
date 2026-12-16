@@ -62,12 +62,10 @@ After the Netlify deployment, replace Code.gs in the existing private admin spre
 
 The private admin file must remain owner-only. Browser enrolment is first-use, not identity verification. A device secret in the original browser profile is required in addition to entering the same number. Do not use shared profiles. Clearing site data or moving devices prevents automatic recovery. There is no public number-only lookup, reset or import of old class records. Verify identity independently before any manual recovery. Historical submissions stay in their existing destinations.
 
-The three stages reuse the same source item. Warm-up narrows the choices, Practice links to topic notes, Final Challenge uses the complete item without an open notes link. All stages have an optional first step from the existing worked solution. The languageOptions and badges slots in student.html await approved translations and topic criteria. The three offline HTML snapshots use the existing note text and formulae. Refresh them alongside future note changes.
+### Nubo Galaxy
 
-### Nubo Practice
+Student Access → Nubo Galaxy opens four planets. Each of the 18 Final Exam labels has 3 Warm-up missions, 3 Practice missions and 2 Final Challenge missions. Both sessions use the same 144 practice items with separate histories. The game bank is generated deterministically by netlify/shared/galaxy.mjs. Change the bank identifier before changing item identities or choice order in future. Diagnosis still uses the original exam bank.
 
-Student Access → Nubo Practice opens the topic selector. The selected session and part come from the exam bank. Each submitted round earns one participation star, plus one for a correct response and one for improvement. No diagnostic attempt is required. Repeated attempts affect accuracy. The progress bars count distinct parts attempted.
+Each correct answer scores 1/1. A submission earns one star, a correct submission another, and improvement after a miss or missed diagnostic baseline another. Cleared missions count only once per session. Earlier practice records stay in training history. NuboProgress records the mission number in Reward. NuboSummary includes previous training attempts as well as new attempts. Use the existing Apps Script sync and NumSphere → Ringkasan Nubo. No header changes are required.
 
-After updating Code.gs, run NumSphere → Selaraskan sekarang. NuboSummary is an automatic report from NuboProgress. Use NumSphere → Ringkasan Nubo to refresh manually. Filter Part and Stage to All for topic totals. Other rows give the breakdown and must not be added to the totals. Accuracy is correct attempts divided by attempts. No report is created before the first real practice record.
-
-The mastery setting for each topic in lib/nubo.mjs defaults to null. Only enter an approved percentage if the approved rule uses the latest Final Challenge answer for each attempted part of the topic in that session. If coverage or another rule is required, update both progress() and summaryNubo_ before activating. Refresh the admin report after deployment.
+Mastery thresholds in lib/nubo.mjs remain inactive until approved. Approved bilingual materials are pending.

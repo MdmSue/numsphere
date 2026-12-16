@@ -7,7 +7,8 @@ const hash=x=>createHash('sha256').update(x).digest('hex')
 const read=(db,key)=>db.get(key,{type:'json'})
 const reply=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'private, no-store'}})
 const invalid=()=>reply({error:'Invalid student request.'},400)
-import {stages as levels,topics,topicOf} from '../../lib/nubo.mjs'
+import {mission} from './galaxy.mjs'
+import {sizes,stages as levels,topics,topicOf} from '../../lib/nubo.mjs'
 export async function owner(db,b){
  const {reg,proof}=b
  if(typeof reg!=='string'||!/^[A-Z0-9][A-Z0-9-]{2,39}$/.test(reg)||typeof proof!=='string'||!/^[a-f0-9]{64}$/.test(proof))return null
@@ -42,28 +43,28 @@ export async function student(db,b){
  const event=id+'/'+part
  const path='studentRows/'+user+'/'+hash(user+'/'+event)
  const base=await read(db,path)
- const detail=a=>grade(id,exam.map((_,i)=>i===index?a:null)).details[index]
- const {correct,why}=detail(0)
- const other=(correct+1+parseInt(hash(user+event)[0],16)%3)%4
- const pair=base?.pair||[correct,other].sort()
- if(level&&b.action==='round'){
-  // Use only the opening step of the existing worked solution.
-  const hint=why.split(/(?<=\.)\s/)[0]
-  return reply({hint,indices:level===1?pair:[0,1,2,3]})
+ const slot=b.slot
+ if(level&&(!Number.isInteger(slot)||slot<0||slot>=sizes[level]))return reply({error:'Refresh NumSphere to open the new missions.'},409)
+ const game=level?mission(part,level,slot):null
+ if(game&&b.action==='round'){
+  const {prompt,formula,hint,choices}=game
+  return reply({prompt,formula,hint,choices})
  }
  if(b.action!=='answer'||!Number.isInteger(answer)||answer<0||answer>3||
     typeof attempt!=='string'||!/^[a-f0-9-]{36}$/.test(attempt))return invalid()
- if(level===1&&!pair.includes(answer))return invalid()
+ const detail=a=>game?{correct:game.correct,why:game.why,awarded:Number(a===game.correct)}:
+  grade(id,exam.map((_,i)=>i===index?a:null)).details[index]
  const score=detail(answer).awarded
- const missed='nuboMiss/'+user+'/'+hash(event+'/'+level)
+ const missed=level?'galaxyMiss/'+user+'/'+hash(event+'/'+level+'/'+slot):null
  const previous=level?await db.get(missed):null
  const improved=level&&score&&(previous==='1'||(previous==null&&base?.score===0))
  const stars=level?1+Number(score>0)+Number(Boolean(improved)):0
- const row=await append(db,user,level?event+'/'+level+'/'+attempt:event,{
-  reg,id,part,stage:levels[level],answer,score,max,
-  ...(level?{topic:topicOf(part).name,stars,correct:score>0,hintUsed:b.hintUsed===true}:{}),
-  pair:level?undefined:[detail(answer).correct,score?(answer+1)%4:answer].sort(),mode:b.mode==='student'?'Student Access · No registered lecturer':'Final Exam preparation',
-  reward:level?(score?(improved?'Improvement · Challenge complete':'Challenge complete'):'Effort'):''
+ const award=improved?'Improvement · Challenge complete':score?'Challenge complete':'Effort'
+ const row=await append(db,user,level?event+'/galaxy/'+level+'/'+slot+'/'+attempt:event,{
+  reg,id,part,stage:levels[level],answer,score,max:level?1:max,
+  ...(level?{slot,bank:'galaxy1',topic:topicOf(part).name,stars,correct:score>0,hintUsed:b.hintUsed===true}:{}),
+  mode:b.mode==='student'?'Student Access · No registered lecturer':'Final Exam preparation',
+  reward:level?award+' · Mission '+(slot+1)+'/'+sizes[level]:''
  })
  if(level)await db.set(missed,row.score?'0':'1')
  return reply({row,detail:detail(row.answer)})
