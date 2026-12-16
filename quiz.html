@@ -17,6 +17,12 @@ body.exam #tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4
 @media(max-width:640px){.exam .grid{grid-template-columns:1fr}}
 .exam #formula svg{display:block;margin:6px auto 0;width:min(100%,310px)}
 .exam .root{border-top:1px solid}
+.testArt{float:right;width:clamp(85px,23vw,158px);height:auto}
+.test main>section{clear:both}
+.test #formulaHelp p:first-of-type,.test #formulaHelp p:last-of-type{display:none}
+.bounds{display:inline-flex;align-items:center;font-size:1.35em;vertical-align:middle}
+.bounds span{display:grid;font-size:.6em;line-height:1.35}
+.test .grid button{overflow-wrap:anywhere}
 </style>
 <header><a href="./#sessions">← Num<span>Sphere</span></a><small>Numerical Analysis<br>DBM30243</small></header>
 <main><h1 id="title">Quiz</h1>

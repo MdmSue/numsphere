@@ -47,3 +47,7 @@ Jumlah paparan termasuk anggaran 80 lawatan sebelum kaunter diaktifkan. Anggaran
 ### Final Exam · Session II 2025/2026
 
 Replace Code.gs in the NumSphere master spreadsheet with NumSphereAdmin.gs.txt, save and reload the spreadsheet. Run NumSphere → Selaraskan sekarang. Both sessions use the same 18 answer columns in NumSphere_FinalExam. Filter by assessment to separate the sessions. Existing registrations and keys are unchanged.
+
+### Test · Session I 2026/2027
+
+Update the master spreadsheet Code.gs from NumSphereAdmin.gs.txt, save, refresh, then run NumSphere → Selaraskan sekarang. Only updated scripts request the Test queue. Both sets use NumSphere_Test, with 11 answer columns and scores out of 100. Each original mark is worth two practice marks. Skipped parts score zero.

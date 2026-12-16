@@ -1,3 +1,4 @@
+import {isTest} from '../../lib/tests.mjs'
 import {isFinal} from '../../lib/final.mjs'
 import {exportWork} from '../shared/google.mjs'
 import {classes,allowed} from '../shared/staff.mjs'
@@ -62,8 +63,8 @@ export async function handle(req,store){
   return json(rows.sort((a,b)=>b.time-a.time))
  }
  if(body.action!=='submit'||!Object.hasOwn(papers,body.id)||!checkFiles(body.files))return fail('Check the set and attachments (3.5 MB total).')
- const final=isFinal(body.id)
- if(final&&body.classId&&!directory)return fail('Final Exam submissions require a registered Google Sheets class.',403)
+ const test=isTest(body.id),final=isFinal(body.id)||test
+ if(final&&body.classId&&!directory)return fail('Test and Final Exam submissions require a registered Google Sheets class.',403)
  let result
  try{result=grade(body.id,body.answers)}
  catch{return fail(final?'Select at least one answer.':'Complete all quiz questions.')}
@@ -109,10 +110,10 @@ export async function handle(req,store){
    queued=previous
    if(!previous||JSON.stringify(previous.answers)!==JSON.stringify(body.answers))return fail('Already submitted. Check with your lecturer.',409)
   }
-  if(directory&&queued.registry===r.route&&!queued.synced)await db.set((final?'finalQueue/':'registryQueue/')+r.id+'/'+receipt,'1')
+  if(directory&&queued.registry===r.route&&!queued.synced)await db.set((test?'testQueue/':final?'finalQueue/':'registryQueue/')+r.id+'/'+receipt,'1')
   if(queued.syncOwner===r.owner&&!queued.synced)await db.set('pending/'+r.owner+'/'+r.id+'/'+receipt,'1')
  }
- await db.set((final?'accepted/final/':'accepted/quiz/')+student,'1')
+ await db.set((test?'accepted/test/':final?'accepted/final/':'accepted/quiz/')+student,'1')
  return json({...result,receipt})
 }
 export default async req=>{

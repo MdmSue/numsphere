@@ -1,17 +1,27 @@
+import {isTest,tests} from './lib/tests.mjs'
 import {finals,isFinal} from './lib/final.mjs'
 import {submissionPolicy,papers,marks as quizMarks,title,options} from './lib/papers.mjs'
 const $=id=>document.getElementById(id)
 const params=new URLSearchParams(location.search)
 const id=params.get('set')
-const final=isFinal(id)
-const exam=finals[id]
+const test=isTest(id)
+const final=isFinal(id),longPaper=final||test
+const exam=test?tests[id]:finals[id]
 const session25=id==='fe25-1'
-const marks=final?exam.map(q=>q[1]):quizMarks
+const marks=longPaper?exam.map(q=>q[1]):quizMarks
 const count=marks.length
-const policy=submissionPolicy(final?'final':'quiz',count)
+const policy=submissionPolicy(test?'test':final?'final':'quiz',count)
 const total=policy.maximum
-const label=i=>final?exam[i][0]:String(i+1)
-if(final){
+const label=i=>longPaper?exam[i][0]:String(i+1)
+if(test){
+ document.body.classList.add('exam','test')
+ document.title=title(id)+' · NumSphere'
+ $('title').insertAdjacentHTML('beforebegin','<img class="testArt" alt="Nubo with a checklist" src="nubo-test.png">')
+ $('start').querySelector('h2').textContent='2 questions · 11 parts · 100 marks · 1 hour'
+ $('start').querySelector('p').textContent='Choose any parts to practise. Answer at least one, then tap Review. Each original mark counts twice. Skipped parts earn zero. The timer is a guide.'
+ $('begin').textContent='Begin Test →'
+ $('formulaHelp').hidden=false
+}else if(final){
  document.body.classList.add('exam')
  $('formulaHelp').hidden=false
  document.title='Final Exam · NumSphere'
@@ -59,7 +69,7 @@ function save(){
  catch{message('Draft storage full. Download your work before leaving.')}
 }
 function tick(){
- const left=Math.ceil((state.started+(final?7200000:900000)-Date.now())/1000)
+ const left=Math.ceil((state.started+(test?3600000:final?7200000:900000)-Date.now())/1000)
  $('time').textContent=left<=0?'Time up · Finish your practice':Math.floor(left/60)+':'+String(left%60).padStart(2,'0')
 }
 function start(resume){
@@ -91,7 +101,7 @@ function navigation(){
  $('progress').textContent=state.answers.filter(a=>a!==null).length+' / '+count+' answered'
  $('tabs').replaceChildren()
  for(let i=0;i<count;i++){
-  const b=item($('tabs'),'button',(final?label(i):'Q'+label(i))+(state.answers[i]!==null?' ✓':''),()=>render(i))
+  const b=item($('tabs'),'button',(longPaper?label(i):'Q'+label(i))+(state.answers[i]!==null?' ✓':''),()=>render(i))
   b.classList.toggle('active',i===index)
  }
  item($('tabs'),'button','Review',review).classList.toggle('active',index===count)
@@ -108,6 +118,17 @@ const figure=`<svg viewBox="0 0 300 215" role="img" aria-label="Figure 3(c). Sha
 function questionText(i,html=false){
  const limit=x=>html?'<span class="lim">lim<small>x → '+x+'</small></span>':'lim (x → '+x+') '
  const fraction=(n,d)=>html?'<span class="frac"><span>'+n+'</span><span>'+d+'</span></span>':'('+n+') / ('+d+')'
+ if(test){
+  const [,,prompt,plain]=exam[i]
+  if(!html)return [prompt,plain]
+  const formula=plain.replace('7/(2x)',fraction('7','2x')).replace('(1/5)',fraction('1','5'))
+   .replace('6/x⁵',fraction('6','x⁵')).replace('(x² + 3x³ + 2)/x²',fraction('x² + 3x³ + 2','x²'))
+   .replace('((e⁴ˣ + e⁻ˣ)/e²ˣ)',fraction('e⁴ˣ + e⁻ˣ','e²ˣ')).replace('(eˣ/(eˣ − 3))',fraction('eˣ','eˣ − 3'))
+   .replace('√(1 − x)','√<span class="root">1 − x</span>')
+   .replace(/e([²⁴⁻]?)ˣ/g,(_,n)=>'<i>e</i><sup>'+({'²':'2','⁴':'4','⁻':'−'}[n]||'')+'x</sup>').replace('eʸ','<i>e</i><sup>y</sup>')
+   .replace(/∫([₀₁])([¹³⁴])/g,(_,l,u)=>'<span class="bounds">∫<span><sup>'+({'¹':1,'³':3,'⁴':4}[u])+'</sup><sub>'+(l==='₀'?0:1)+'</sub></span></span>')
+  return [prompt,formula]
+ }
  if(final){
   const [, ,prompt,plain]=exam[i]
   if(!html)return [prompt,plain]
@@ -138,7 +159,7 @@ function questionText(i,html=false){
 function render(i){
  message();finish();index=i;navigation()
  $('review').hidden=true;$('question').hidden=false
- if(final)scrollTo(0,0)
+ if(longPaper)scrollTo(0,0)
  $('heading').textContent='Question '+label(i)+' · '+marks[i]+' marks'
  const [prompt,formula]=questionText(i,true)
  $('prompt').innerHTML=prompt
@@ -168,7 +189,7 @@ function highlight(el,on){
  el.classList.toggle('active',on);el.setAttribute('aria-pressed',String(on))
 }
 function review(){
- if(final)scrollTo(0,0)
+ if(longPaper)scrollTo(0,0)
  finish();index=count;navigation();message()
  $('question').hidden=true;$('review').hidden=false
  $('summary').replaceChildren()

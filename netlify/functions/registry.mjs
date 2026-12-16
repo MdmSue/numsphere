@@ -27,6 +27,10 @@ export async function registry(req,db,key=process.env.NUMSPHERE_REGISTRY?.trim()
  if(b.action==='list'){
   const {blobs}=await db.list({prefix})
   const items=blobs.map(x=>x.key.slice(prefix.length))
+  if(b.test===true){
+   const tests=await db.list({prefix:'testQueue/'})
+   items.push(...tests.blobs.map(x=>x.key.slice('testQueue/'.length)))
+  }
   if(b.finalExam===true){
    const extra=await db.list({prefix:'finalQueue/'})
    items.push(...extra.blobs.map(x=>x.key.slice('finalQueue/'.length)))
@@ -37,6 +41,7 @@ export async function registry(req,db,key=process.env.NUMSPHERE_REGISTRY?.trim()
  const path='inbox/'+b.item
  let queue=prefix+b.item
  if(b.finalExam===true&&!await db.get(queue))queue='finalQueue/'+b.item
+ if(b.test===true&&!await db.get(queue))queue='testQueue/'+b.item
  if(!await db.get(queue))return reply({skip:true})
  const entry=await read(db,path)
  const receipt=b.item.split('/')[1]

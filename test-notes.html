@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Test preparation · NumSphere</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eaf6ff;color:#112e55;font:17px/1.55 system-ui,sans-serif}
+main{max-width:970px;margin:auto;padding:clamp(12px,3vw,32px)}
+nav,header,.actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+nav{justify-content:space-between;margin-bottom:18px}a{color:#105781;font-weight:700;text-decoration:none}
+header{background:radial-gradient(circle at 82% 70%,#10679a,#112e55 55%);border-radius:24px;padding:clamp(18px,4vw,36px);color:white}
+header div{flex:1 1 300px}img{width:38%;margin:auto}h1,h2,h3,p{margin:0 0 10px}h1{font-size:clamp(1.7rem,5vw,2.7rem);line-height:1.15}
+small{font-weight:750;color:#68f6ed}h2{margin-top:28px;font-size:1.35rem}
+section{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+article{padding:20px;background:white;border-radius:20px;border:1px solid #bbd9ed;box-shadow:0 4px #cfe6f6}
+h3{font-size:1.08rem}b{color:#006b71}p{margin:10px 0}aside{background:#e6f8fa;border-left:4px solid #16bdb8;padding:10px 12px;border-radius:6px;font:1.17rem/1.55 Georgia,serif}
+.actions{margin:26px 0;justify-content:center}.actions a{background:#10396d;color:white;padding:12px 18px;border-radius:14px;border-bottom:4px solid #ffa933}
+footer{text-align:center;font-size:.85rem;color:#415979}a:hover{text-decoration:underline}
+@media(max-width:680px){section{grid-template-columns:1fr}img{width:min(68%,230px)}header div{flex-basis:100%}article{padding:16px}}
+</style>
+<main>
+<nav><a href="index.html#sessions">← NumSphere</a><a href="#sets">Choose a set ↓</a></nav>
+<header><div><small>DBM30243 · NUMERICAL ANALYSIS</small><h1>Test preparation</h1>
+<p>Hi! I’m Nubo, your NumSphere study buddy. Let’s spot the rule before we start calculating.</p>Session I 2026/2027 · Topics 2 &amp; 3</div><img src="nubo-study.png" alt="Nubo reading a book of illustrated notes"></header>
+<h2>01 &nbsp; Differentiation</h2>
+<section>
+<article><h3>Rewrite, then differentiate</h3><b>You</b> &nbsp; What if x is below the fraction bar?
+<p><b>Nubo</b> &nbsp; Move it up using a negative power. Multiply by the exponent, then subtract one from it.</p>
+<aside>y = √x − 3/x² = x<sup>½</sup> − 3x⁻²<br>y′ = 1/(2√x) + 6/x³</aside>
+<p><b>Nubo</b> &nbsp; For a second derivative, repeat the rule on y′.</p></article>
+<article><h3>Chain or product?</h3><b>You</b> &nbsp; How do I choose?
+<p><b>Nubo</b> &nbsp; A function inside another needs the chain rule. Keep the inside, then multiply by its derivative.</p>
+<aside>y = sin(5x²)<br>y′ = cos(5x²) · 10x</aside>
+<p><b>Nubo</b> &nbsp; Two factors changing with x? Differentiate each in turn.</p>
+<aside>(uv)′ = u′v + uv′<br>(x ln x)′ = ln x + 1</aside></article>
+<article><h3>When x and y appear together</h3><b>You</b> &nbsp; What happens to xy?
+<p><b>Nubo</b> &nbsp; Treat y as a function of x. Use the product rule, then collect every term containing y′.</p>
+<aside>xy + y² = 4<br>y + xy′ + 2yy′ = 0<br>y′ = −y/(x + 2y)</aside></article>
+<article><h3>Find the stationary point</h3><b>You</b> &nbsp; Is the x-coordinate enough?
+<p><b>Nubo</b> &nbsp; We need both coordinates. Set the slope to zero and put x back into the original equation.</p>
+<aside>y = x² − 4x + 1<br>2x − 4 = 0, so x = 2<br>y = 4 − 8 + 1 = −3<br>Stationary point (2, −3)</aside></article>
+</section>
+<h2>02 &nbsp; Integration</h2>
+<section>
+<article><h3>Expand or simplify</h3><b>You</b> &nbsp; Where do I start?
+<p><b>Nubo</b> &nbsp; Expand polynomial products, then add one to each power and divide by that new power.</p>
+<aside>∫ x(x + 4) dx<br>= ∫ (x² + 4x) dx<br>= x³/3 + 2x² + C</aside>
+<p><b>Nubo</b> &nbsp; For exponentials, subtract exponents when dividing. For example, e⁵ˣ/e²ˣ = e³ˣ.</p></article>
+<article><h3>Spot the inner derivative</h3><b>You</b> &nbsp; Why choose u?
+<p><b>Nubo</b> &nbsp; Look for a function whose derivative is already nearby. Try u = eˣ + 2.</p>
+<aside>∫ (eˣ/(eˣ + 2)) dx<br>= ∫ du/u<br>= ln|eˣ + 2| + C</aside>
+<p><b>Nubo</b> &nbsp; Check by differentiating your answer.</p></article>
+<article><h3>Watch the angle</h3><b>You</b> &nbsp; Where does the minus sign go?
+<p><b>Nubo</b> &nbsp; Integrating sine gives negative cosine. Divide by the inner derivative when it’s constant.</p>
+<aside>∫ sin(3t) dt = −cos(3t)/3 + C<br>∫ cos(3t) dt = sin(3t)/3 + C</aside></article>
+<article><h3>Change the bounds too</h3><b>You</b> &nbsp; What if I use u in a definite integral?
+<p><b>Nubo</b> &nbsp; Change both endpoints. If u = x² + 1 and x goes from 0 to 2, u goes from 1 to 5.</p>
+<aside>∫₀² 2x(x² + 1) dx<br>= ∫₁⁵ u du<br>= (25 − 1)/2 = 12</aside>
+<p><b>Nubo</b> &nbsp; Adjacent intervals with the same integrand can be joined. Keep the sign of the result.</p></article>
+</section>
+<div class="actions" id="sets"><a href="quiz.html?set=test26-1">Begin Test · Set 1 →</a><a href="quiz.html?set=test26-2">Begin Test · Set 2 →</a></div>
+<footer>Developed by :<br><strong>Suhana Ramli</strong><br>Jabatan Matematik, Sains &amp; Komputer<br>Politeknik Port Dickson</footer>
+</main></html>
