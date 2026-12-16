@@ -1,3 +1,4 @@
+import {owner,append} from '../shared/student.mjs'
 import {isTest} from '../../lib/tests.mjs'
 import {isFinal} from '../../lib/final.mjs'
 import {exportWork} from '../shared/google.mjs'
@@ -69,10 +70,13 @@ export async function handle(req,store){
  try{result=grade(body.id,body.answers)}
  catch{return fail(final?'Select at least one answer.':'Complete all quiz questions.')}
  const registered=body.classId!==''
+ const access=body.access===true
+ const user=access?await owner(db,body):null
+ if(access&&(!user||registered||body.files.length||typeof body.attempt!=='string'||!/^[a-f0-9-]{36}$/.test(body.attempt)))return fail('Reopen Student Access in your original browser.',403)
  if(registered){
   if(!r)return fail('This class is no longer available. Please select an active class.',403)
   if(!valid(body.name,90)||!valid(body.reg,40)||!/^[a-zA-Z0-9 -]+$/.test(body.reg))return fail('Check your name and registration number.')
- }else if(body.files.length||!valid(body.guest,64))return fail('Uploads require a registered class.',403)
+ }else if(!access&&(body.files.length||!valid(body.guest,64)))return fail('Uploads require a registered class.',403)
  let salt=await db.get('activity-key')
  if(!salt){
   await db.set('activity-key',randomBytes(32).toString('hex'),{onlyIfNew:true})
@@ -80,7 +84,14 @@ export async function handle(req,store){
  }
  if(!salt)throw Error('Store unavailable')
  const token=value=>createHmac('sha256',salt).update(value).digest('hex')
- const student=token(registered?'student:'+body.reg.toUpperCase().replaceAll(' ',''):'guest:'+body.guest)
+ const student=token((registered||access)?'student:'+body.reg.toUpperCase().replaceAll(' ',''):'guest:'+body.guest)
+ if(access){
+  const stored=await append(db,user,body.id+'/'+body.attempt,{
+   id:body.id,reg:body.reg,mode:'Student Access · No registered lecturer',stage:'Assessment',
+   answers:body.answers,score:result.score,max:final?100:10
+  })
+  if(JSON.stringify(stored.answers)!==JSON.stringify(body.answers))return fail('Already submitted. Start a new attempt.',409)
+ }
  let receipt
  if(registered){
   if(!/^[a-f0-9-]{36}$/.test(body.attempt))return fail('Invalid attempt')

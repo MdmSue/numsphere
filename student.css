@@ -1,0 +1,28 @@
+*{box-sizing:border-box}body{margin:0 auto;max-width:940px;padding:14px;color:#112e56;background:linear-gradient(145deg,#d7efff,#f6fcff);min-height:100vh;font:16px/1.5 system-ui,sans-serif}header{display:flex;justify-content:space-between;align-items:center;background:linear-gradient(120deg,#082554,#125b94);border-radius:20px;padding:16px;color:white}header a{color:white;text-decoration:none;font-weight:800}header span{color:#60eee5}header small{text-align:right}section,article{background:white;border-radius:20px;padding:clamp(15px,3vw,27px);box-shadow:0 6px 20px #19457313;margin:14px 0;border-top:4px solid #13c6be;overflow-wrap:anywhere}h1{font-size:clamp(1.32rem,4vw,2rem);margin:16px 0 6px}h2,h3{margin:6px 0;font-size:1.13rem}p{margin:9px 0}small{display:block}button,select,input,.link{font:inherit;padding:10px 13px;border-radius:12px;border:1px solid #afcbe7;background:#f2f8ff;color:#143663;min-height:44px;max-width:100%}button,.link{cursor:pointer;font-weight:680;text-decoration:none}button:hover,.link:hover{border-color:#108a94}button.active,.primary{background:#104780;color:white}button:disabled{opacity:.55;cursor:default}input:not([type=checkbox]),select{display:block;width:100%;margin:5px 0 12px}input[type=checkbox]{min-height:auto}label{font-weight:600}.row{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:10px 0}.spread{justify-content:space-between}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.grid button{text-align:left}.formula{text-align:center;background:#eff8ff;border-radius:15px;padding:20px 6px;margin:14px 0;font:clamp(1.15rem,4.5vw,1.55rem) Georgia,serif}.frac,.lim{display:inline-grid;vertical-align:middle;text-align:center;gap:4px;margin:0 5px}.frac>span:first-child{border-bottom:1.6px solid;padding:0 4px 5px}.lim small{font-size:.65em}.tag{font-weight:750;background:#d9fbf7;color:#075e61;border-radius:10px;padding:6px 10px}#time{font-variant-numeric:tabular-nums}canvas{display:block;touch-action:none;width:100%;height:auto;border:1px solid #94bbdc;background:white;cursor:crosshair;border-radius:10px}summary{cursor:pointer;font-weight:750;padding:12px 0}details{margin:14px 0;border-top:1px solid #cee2f4}footer{text-align:center;font-size:.87rem;padding:20px}.note{background:#fff3d6;color:#784400;padding:10px;border-radius:10px}#error:empty{display:none}#error{position:sticky;bottom:0}#tabs button{flex:1;padding:10px 5px}#results p{padding:10px;background:#eef8ff;border-radius:12px}#results h3{margin-top:20px}.ok{color:#006e62}.wrong{color:#993608}[hidden]{display:none!important}@media(max-width:500px){body{padding:8px}header{font-size:.9rem}.row button{font-size:.9rem;padding:10px}section{padding:13px}.formula{font-size:1.1rem}}
+.given,.grouped{display:inline-flex;vertical-align:middle;align-items:center;white-space:nowrap}
+.given{font:1.18em Georgia,serif;margin:5px 0}
+.grouped>span:not(.frac){font-size:2.15em;line-height:1;transform:scaleY(1.28)}
+.formula{white-space:nowrap}
+@media(max-width:390px){.formula{font-size:clamp(.9rem,4.7vw,1.1rem)}.formula .frac,.formula .lim{margin:0 3px}}
+body.exam #tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+.exam #tabs button{font-size:.83rem;padding:7px 1px;min-width:0}
+.exam #tabs button:last-child{grid-column:span 2}
+.exam .formula{white-space:normal;line-height:1.5}
+.exam .formula .lim,.exam .formula .frac{line-height:1.1;white-space:nowrap}
+.exam .grid button{white-space:pre-line;line-height:1.55;overflow-wrap:anywhere}
+.exam .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:640px){.exam .grid{grid-template-columns:1fr}}
+.exam #formula svg{display:block;margin:6px auto 0;width:min(100%,310px)}
+.exam .root{border-top:1px solid}
+[hidden]{display:none!important}
+#activity{border-top:2px solid #b7deee;margin-top:18px}
+#activity img{width:clamp(110px,25%,188px);height:auto}
+.stage{display:flex;align-items:center;gap:10px;margin:14px 0;background:#e7f8ff;border-radius:16px;padding:10px}
+.stage h2{font-size:clamp(1rem,3vw,1.4rem);margin:0}
+.record{border-left:4px solid #19b9b5;padding:9px 12px;margin:9px 0;background:#f1f9ff;border-radius:8px;overflow-wrap:anywhere}
+.row{flex-wrap:wrap}select{min-width:0;max-width:100%}#error{color:#942f10}
+#activity button{margin-block:4px}#activity a{color:#095f89}
+#activity .grid button[aria-pressed=true]{background:#123963;color:white}
+#activity .formula{font-size:clamp(1rem,3.6vw,1.45rem)}
+#activity .grid button{min-width:0}
+@media(max-width:430px){#activity .formula{font-size:1rem}.stage{flex-wrap:wrap}}

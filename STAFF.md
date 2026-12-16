@@ -51,3 +51,15 @@ Replace Code.gs in the NumSphere master spreadsheet with NumSphereAdmin.gs.txt, 
 ### Test · Session I 2026/2027
 
 Update the master spreadsheet Code.gs from NumSphereAdmin.gs.txt, save, refresh, then run NumSphere → Selaraskan sekarang. Only updated scripts request the Test queue. Both sets use NumSphere_Test, with 11 answer columns and scores out of 100. Each original mark is worth two practice marks. Skipped parts score zero.
+
+### Student Access and Final Exam preparation
+
+After the Netlify deployment, replace Code.gs in the existing private admin spreadsheet with NumSphereAdmin.gs.txt. Save, reload and choose NumSphere → Selaraskan sekarang. Keep the existing registry secret. The existing trigger retrieves up to 50 new student records per run. The first record in each category creates its tab. No lecturer sheet receives this feed.
+
+* StudentAccess contains assessment attempts from students without a registered lecturer. Access and Assessment identify the route and set.
+* FinalDiagnosis holds the first submission for each registration number, exam session and exact part label. Filter by Registration, Assessment and Part.
+* NuboProgress contains separate attempts, stage and reward. Effort records an unsuccessful attempt. A correct answer completes a challenge. Improvement means correct after an incorrect baseline on the same part. These are repeated practice outcomes, not proof of mastery.
+
+The private admin file must remain owner-only. Browser enrolment is first-use, not identity verification. A device secret in the original browser profile is required in addition to entering the same number. Do not use shared profiles. Clearing site data or moving devices prevents automatic recovery. There is no public number-only lookup, reset or import of old class records. Verify identity independently before any manual recovery. Historical submissions stay in their existing destinations.
+
+The three stages reuse the same source item. Warm-up narrows the choices, Practice links to topic notes, Final Challenge offers all choices without hints. The languageOptions and badges slots in student.html await approved translations and topic criteria. The three offline HTML snapshots use the existing note text and formulae. Refresh them alongside future note changes.

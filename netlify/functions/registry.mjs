@@ -1,3 +1,4 @@
+import {adminRecords} from '../shared/student.mjs'
 import {getStore} from '@netlify/blobs'
 import {timingSafeEqual} from 'node:crypto'
 import {deliver} from '../shared/sync.mjs'
@@ -12,6 +13,7 @@ export async function registry(req,db,key=process.env.NUMSPHERE_REGISTRY?.trim()
  const expected=Buffer.from('Bearer '+key)
  if(token.length!==expected.length||!timingSafeEqual(token,expected))return deny()
  const b=await req.json()
+ if(['studentRows','studentAck'].includes(b.action))return adminRecords(db,b)
  if(b.action==='publish'){
   if(!Array.isArray(b.rows)||b.rows.length>2000)return deny()
   const seen=new Set(), rows=[]

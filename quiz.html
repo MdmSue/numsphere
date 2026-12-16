@@ -29,7 +29,12 @@ body.exam #tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4
 <section id="start" hidden>
 <h2>3 questions · 10 marks · 15 minutes</h2>
 <p>Choose A, B, C or D. Only final answers are marked. Use the whiteboard for working and download your PDF at any time. The timer is a practice guide.</p>
-<label>Lecturer<select id="lecturer" aria-describedby="availability"><option value="">Independent Practice</option></select></label>
+<button id="accessSwitch" aria-pressed="false">Student Access · No registered lecturer</button>
+<div id="accessForm" hidden>
+<label>Registration number<input autocomplete="off" maxlength="40" id="accessNumber"></label>
+<small>Your score goes to the NumSphere admin. Use a private browser profile on your own device. Keep its site data to reopen your records.</small>
+<a class="link" href="student.html">View my records</a></div>
+<div id="regular"><label>Lecturer<select id="lecturer" aria-describedby="availability"><option value="">Independent Practice</option></select></label>
 <small id="availability" role="status">Loading registered classes…</small>
 <div id="identity" hidden>
 <label>Class<select id="group"></select></label>
@@ -38,7 +43,7 @@ body.exam #tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4
 
 <p>Your lecturer will receive your name, registration number, choices, score and attached files.</p>
 </div>
-<div class="row"><button id="begin" class="primary">Begin Quiz →</button><button id="resume" hidden>Resume draft</button></div>
+</div><div class="row"><button id="begin" class="primary">Begin Quiz →</button><button id="resume" hidden>Resume draft</button></div>
 <small>Drafts last for this tab session. Starting again replaces the previous draft.</small>
 </section>
 <section id="quiz" hidden>

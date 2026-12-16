@@ -1,0 +1,27 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Student Access · NumSphere</title>
+<link rel="stylesheet" href="student.css">
+<body class="exam">
+<header><a href="./#sessions">← Num<span>Sphere</span></a><small>Numerical Analysis<br>DBM30243</small></header>
+<main><div id="languageOptions" hidden data-pending="approved-ms-translation"></div><h1 id="title">Student Access</h1>
+<section id="entry">
+<p id="intro">No registered lecturer? Enter your registration number to practise and view your own results.</p>
+<form id="open"><label>Registration number<input id="number" autocomplete="off" required maxlength="40"></label>
+<button class="primary">Open my records →</button></form>
+<p>Use your own browser profile. Keep its site data and return here with the same number. Anyone using that profile and number can see your records.</p>
+<small>The NumSphere administrator receives your records. Student Access does not send files to a lecturer.</small>
+</section>
+<div id="workspace" hidden>
+<div class="row"><button id="records">My records</button><button id="prepare">Final Exam diagnosis</button><button id="exit">Close records</button></div>
+<section id="history"><h2>Student Access · Assessments</h2>
+<form id="choose"><label>Choose a set<select id="sets"></select></label><button class="primary">Open set →</button></form>
+<div id="attempts"></div><h2>Final Exam · First diagnosis</h2><div id="baseline"></div>
+<h2>Nubo · Training history</h2><div id="games"></div>
+<details><summary>Topic badges</summary>Waiting for approved mastery criteria.<div id="badges"></div></details>
+</section>
+<section id="learn" hidden><label>Final Exam<select id="session"></select></label>
+<label>Part<select id="part"></select></label>
+<div class="row"><button id="back">← Previous</button><button id="next">Next →</button><button id="review">Review</button></div>
+<div id="activity"></div></section>
+</div><p role="alert" id="error"></p></main>
+<script type="module" src="student.mjs"></script></body></html>

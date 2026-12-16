@@ -263,8 +263,15 @@ function runRegistry(){
  const lock=LockService.getScriptLock()
  if(!lock.tryLock(1000))return
  try{
+  const master=admin_()
+  let syncError
+  try{syncStudents_(master)}catch(e){syncError=e;console.warn(e.message)}
   const rows=rows_(table_())
-  if(!rows.length)throw Error('Daftar kelas dahulu.')
+  if(!rows.length){
+   if(syncError)throw syncError
+   if(!ScriptApp.getProjectTriggers().some(t=>t.getHandlerFunction()==='runRegistry'))ScriptApp.newTrigger('runRegistry').timeBased().everyMinutes(5).create()
+   return
+  }
   publish_(rows)
   const start=Date.now(),items=call_('list').items
   const offset=Number(props().getProperty('offset')||0)%Math.max(items.length,1)
@@ -300,6 +307,41 @@ function runRegistry(){
    }catch(e){errors++;console.warn(item+' '+e.message)}
   }
   props().setProperty('offset',String(offset+count))
+  if(syncError)throw syncError
   if(errors)throw Error('Semak Executions. Rekod belum disahkan akan dicuba semula.')
  }finally{lock.releaseLock()}
+}
+
+// Private master only. Never send these records to a lecturer's destination.
+function syncStudents_(book){
+ const columns=['Receipt','Timestamp','Registration','Access','Assessment','Part','Stage','Answer','Score','Maximum','Reward']
+ const tabs={StudentAccess:['Assessment'],FinalDiagnosis:['Diagnosis'],NuboProgress:['Warm-up','Practice','Final Challenge']}
+ const {rows}=call_('studentRows',{})
+ const receipts=[]
+ for(const [name,stages] of Object.entries(tabs)){
+  const batch=rows.filter(r=>stages.includes(r.stage))
+  if(!batch.length)continue
+  const tab=book.getSheetByName(name)||book.insertSheet(name)
+  if(!tab.getLastRow()){
+   tab.appendRow(columns)
+   tab.setFrozenRows(1)
+  }
+  if(JSON.stringify(tab.getRange(1,1,1,columns.length).getValues()[0])!==JSON.stringify(columns))
+   throw Error('Semak tajuk lajur '+name)
+  const seen=new Set(tab.getRange(1,1,tab.getLastRow(),1).getValues().flat())
+  const extra=[]
+  for(const r of batch){
+   if(!seen.has(r.receipt)){
+    const choices=(r.answers||[r.answer]).map(a=>a===null?'Unanswered':'ABCD'[a]).join(', ')
+    extra.push([r.receipt,new Date(r.time),"'"+r.reg,r.mode,r.assessment,r.part||'',r.stage,choices,r.score,r.max,r.reward||''])
+    seen.add(r.receipt)
+   }
+   receipts.push(r.receipt)
+  }
+  if(extra.length)tab.getRange(tab.getLastRow()+1,1,extra.length,columns.length).setValues(extra)
+ }
+ if(receipts.length){
+  SpreadsheetApp.flush()
+  call_('studentAck',{receipts})
+ }
 }

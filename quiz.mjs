@@ -1,3 +1,4 @@
+import {finalQuestion} from './lib/fe-view.mjs'
 import {isTest,tests} from './lib/tests.mjs'
 import {finals,isFinal} from './lib/final.mjs'
 import {submissionPolicy,papers,marks as quizMarks,title,options} from './lib/papers.mjs'
@@ -30,7 +31,27 @@ if(test){
  $('start').querySelector('p').textContent='Objective practice · '+(session25?'2 May 2026':'4 November 2026')+'. Choose any parts to practise. Answer at least one, then tap Review to submit. Unanswered parts earn 0 marks. Your score is always out of 100. Use the whiteboard and download your working as a PDF. The timer is a guide.'
 }
 const endpoint='/.netlify/functions/quiz'
-const letters='ABCD',key='numsphere.practice.v1.'+id
+const letters='ABCD',regularKey='numsphere.practice.v1.'+id
+let access=false,key=regularKey
+function switchAccess(){
+ access=!access
+ $('accessSwitch').setAttribute('aria-pressed',String(access))
+ $('accessSwitch').textContent=access?'← Lecturer / Independent Practice':'Student Access · No registered lecturer'
+ $('regular').hidden=access
+ $('accessForm').hidden=!access
+ $('resume').hidden=access||!sessionStorage.getItem(regularKey)
+ message()
+}
+$('accessSwitch').onclick=switchAccess
+window.addEventListener('pageshow',e=>{if(e.persisted&&access)location.reload()})
+if(params.get('access')==='student'){
+ switchAccess()
+ try{
+  const handoff=JSON.parse(sessionStorage.getItem('ns.open.'+id))
+  sessionStorage.removeItem('ns.open.'+id)
+  if(handoff?.expires>Date.now())$('accessNumber').value=handoff.reg
+ }catch{}
+}
 let state,index=0,timer,roster=[],profile,pen='pen',stroke,pointer
 const paper=$('paper'),ctx=paper.getContext('2d')
 function message(text=''){$('error').textContent=text}
@@ -57,7 +78,7 @@ async function directory(){
    const groups=roster.filter(c=>c.lecturer===r.lecturer).map(c=>c.group)
    $('lecturer').add(new Option(r.name+(duplicate?' · '+groups.join(', '):''),r.lecturer))
   }
-  $('availability').textContent=roster.length?'Choose your lecturer to submit your answers and working. If your lecturer is not listed, choose Independent Practice.':'No lecturers are listed yet. Choose Independent Practice to take the quiz and download your work as a PDF.'
+  $('availability').textContent=roster.length?'Choose your lecturer to submit your answers and working. If your lecturer is not listed, use Student Access to save results or Independent Practice to practise without a record.':'No lecturers are listed yet. Use Student Access to save results or Independent Practice to download your working only.'
 
  }catch{
   $('availability').textContent='The lecturer list could not load. Refresh the page to try again or choose Independent Practice.'
@@ -72,17 +93,28 @@ function tick(){
  const left=Math.ceil((state.started+(test?3600000:final?7200000:900000)-Date.now())/1000)
  $('time').textContent=left<=0?'Time up · Finish your practice':Math.floor(left/60)+':'+String(left%60).padStart(2,'0')
 }
-function start(resume){
+async function start(resume){
+ if(access){
+  $('start').inert=true
+  try{
+   const {openAccess}=await import('./access.mjs')
+   const {auth}=await openAccess($('accessNumber').value)
+   key=regularKey+'.student.'+auth.proof.slice(0,24)
+   profile={classId:'',access:true,...auth}
+   if(sessionStorage.getItem(key))resume=confirm('Resume your saved Student Access draft? Cancel starts a new attempt.')
+  }catch(e){return message(e.message)}
+  finally{$('start').inert=false}
+ }else key=regularKey
  message()
- const lecturer=$('lecturer').value
+ const lecturer=access?'':$('lecturer').value
  const classId=lecturer?$('group').value:''
  if(lecturer&&!roster.some(r=>r.lecturer===lecturer&&r.id===classId))return message('Please choose your class.')
- profile={classId}
+ if(!access)profile={classId}
  if(classId){
   Object.assign(profile,{name:$('student').value.trim(),reg:$('reg').value.trim()})
   if(!profile.name||!profile.reg||!/^[a-zA-Z0-9 -]+$/.test(profile.reg))return message('Enter your name and registration number.')
   $('destination').textContent='Send to '+$('lecturer').selectedOptions[0].text+' · '+$('group').selectedOptions[0].text
- }else{
+ }else if(!access){
   let guest=crypto.randomUUID()
   try{guest=localStorage.getItem('numsphere.guest')||guest;localStorage.setItem('numsphere.guest',guest)}catch{}
   profile.guest=guest
@@ -106,15 +138,6 @@ function navigation(){
  }
  item($('tabs'),'button','Review',review).classList.toggle('active',index===count)
 }
-const figure25=`<svg viewBox="0 0 300 215" role="img" aria-label="Figure 3(c). Area under the parabola from −6 to 0 above the x-axis.">
- <path d="M40 180 Q142 -126 244 180Z" fill="#b5edf5" stroke="#103465" stroke-width="2"/>
- <path d="M12 180H284 M244 198V8" stroke="#103465" stroke-width="2"/>
- <g font-size="16" fill="#103465"><text x="29" y="201">−6</text><text x="248" y="201">0</text><text x="282" y="174">x</text><text x="252" y="20">y</text></g></svg>`
-const figure=`<svg viewBox="0 0 300 215" role="img" aria-label="Figure 3(c). Shaded region above the parabola between x = −2 and x = 2, below the x-axis">
-<path d="M70 55 Q150 311 230 55Z" fill="#83e1df"/>
-<path d="M55 2.5 Q150 363.5 245 2.5" fill="none" stroke="#104677" stroke-width="2.5"/>
-<path d="M20 55H280l-6 -4m6 4-6 4M150 199V7l-4 6m4-6 4 6" stroke="#123558" fill="none"/>
-<g font-size="15" fill="#103465"><text x="45" y="74">−2</text><text x="234" y="74">2</text><text x="155" y="187">−4</text><text x="283" y="60">x</text><text x="159" y="14">y</text><text x="112" y="212">Figure 3(c)</text></g></svg>`
 function questionText(i,html=false){
  const limit=x=>html?'<span class="lim">lim<small>x → '+x+'</small></span>':'lim (x → '+x+') '
  const fraction=(n,d)=>html?'<span class="frac"><span>'+n+'</span><span>'+d+'</span></span>':'('+n+') / ('+d+')'
@@ -129,21 +152,7 @@ function questionText(i,html=false){
    .replace(/∫([₀₁])([¹³⁴])/g,(_,l,u)=>'<span class="bounds">∫<span><sup>'+({'¹':1,'³':3,'⁴':4}[u])+'</sup><sub>'+(l==='₀'?0:1)+'</sub></span></span>')
   return [prompt,formula]
  }
- if(final){
-  const [, ,prompt,plain]=exam[i]
-  if(!html)return [prompt,plain]
-  if(session25 && i<5){
-   const group=(a,b)=>'<span class="grouped"><span>(</span>'+fraction(a,b)+'<span>)</span></span>'
-   return [prompt,limit(['3','4','5','−∞','+∞'][i])+['4x²','(x² − 3)',group('2x² − 3','x − 2'),'3x²(x + 5)',group('6x + 5','x + 3')][i]]
-  }
-  const fractions=[['x² − 7x + 10','x − 5'],['x − 3','√<span class="root">x + 6</span> − 3'],['7x² + 1','x² + 2x − 3']]
-  if(i<5){
-   const arg=i===0?'5(x³ − 7)':i===1?'⁵√<span class="root">8x²</span>':'<span class="grouped"><span>(</span>'+fraction(...fractions[i-2])+'<span>)</span></span>'
-   return [prompt,limit(['3','−2','5','3','∞'][i])+arg]
-  }
-  const formula=plain.replace('3/x²',fraction('3','x²')).replace('√(2x + 3)','√<span class="root">2x + 3</span>').replace(/e([²³]?)ˣ/g,(_,n)=>'<i>e</i><sup>'+(n==='²'?'2':n?'3':'')+'x</sup>')
-  return [prompt,formula+(i===14?(session25?figure25:figure):'')]
- }
+ if(final)return finalQuestion(exam,session25,i,html)
  const [a,b,c,point,factor]=papers[id][i]
  if(i){
   const f=fraction(b,c)
@@ -250,7 +259,7 @@ async function pdf(){
   c.fillStyle='#103465';c.font='bold 38px sans-serif'
   c.fillText('NumSphere · DBM30243 · Numerical Analysis',50,82)
   c.font='32px sans-serif'
-  const lines=[title(id),profile.classId?profile.name+' · '+profile.reg:'Independent Practice','Question '+label(i)+' · '+marks[i]+' marks',...questionText(i),'Selected answer: '+selected(i),'Working']
+  const lines=[title(id),profile.classId?profile.name+' · '+profile.reg:profile.access?'Student Access · '+profile.reg:'Independent Practice','Question '+label(i)+' · '+marks[i]+' marks',...questionText(i),'Selected answer: '+selected(i),'Working']
   lines.forEach((line,j)=>c.fillText(line,50,150+j*66,final&&i===14?850:1100))
   if(final&&i===14){
    if(session25){
@@ -306,7 +315,7 @@ $('submit').onclick=async()=>{
   const payload={...profile,id,answers:state.answers,attempt:state.attempt,action:'submit',files:await attachments()}
   let result,offline=false
   try{result=await api(payload)}catch(error){
-   if(profile.classId)throw error
+   if(profile.classId||profile.access)throw error
    const {grade}=await import('./lib/mark.mjs')
    result=grade(id,state.answers);offline=true
   }
@@ -315,7 +324,11 @@ $('submit').onclick=async()=>{
   $('quiz').hidden=true
   const root=$('results');root.hidden=false
   item(root,'h2','Your score · '+result.score+' / '+total)
-  item(root,'small',offline?'Local practice only. No submission recorded.':result.receipt?'Sent to your lecturer · Receipt '+result.receipt:'Independent Practice · No answers sent to a lecturer')
+  item(root,'small',profile.access?'Student Access · Saved to your records':offline?'Local practice only. No submission recorded.':result.receipt?'Sent to your lecturer · Receipt '+result.receipt:'Independent Practice · No answers sent to a lecturer')
+  if(profile.access){
+   item(root,'a','View my records').href='student.html'
+   item(root,'button','Close records',()=>location.replace('./#sessions'))
+  }
   result.details.forEach((d,i)=>{
    if(state.answers[i]===null){
     item(root,'h3','Question '+label(i)+' · 0/'+marks[i]+' · Unanswered')
